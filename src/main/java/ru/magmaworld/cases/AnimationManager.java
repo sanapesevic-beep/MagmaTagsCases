@@ -1,16 +1,14 @@
 package ru.magmaworld.cases;
 
-import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -35,91 +33,26 @@ public class AnimationManager {
 
     public void startRandomAnimation(Player player, String type, Location blockLoc,
                                      List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
+        if (blockLoc == null) return;
+
         List<String> modes = plugin.getConfig().getStringList("settings.animations");
-        if (modes.isEmpty()) modes = List.of("GUI_ROULETTE");
+        if (modes.isEmpty()) modes = List.of("WORLD_CIRCLE", "WORLD_JUMP");
         String chosen = modes.get(ThreadLocalRandom.current().nextInt(modes.size()));
 
         rollingPlayers.add(player.getUniqueId());
-        if (blockLoc != null && !chosen.equals("GUI_ROULETTE")) {
-            busyBlocks.add(blockLoc.getBlock().getLocation());
-        }
+        busyBlocks.add(blockLoc.getBlock().getLocation());
+        setDecentHologramVisible(type, false);
 
-        switch (chosen.toUpperCase()) {
-            case "WORLD_CIRCLE" -> {
-                if (blockLoc != null) playWorldCircle(player, type, blockLoc, pool, winner);
-                else playGuiRoulette(player, type, pool, winner);
-            }
-            case "WORLD_JUMP" -> {
-                if (blockLoc != null) playWorldJump(player, type, blockLoc, pool, winner);
-                else playGuiRoulette(player, type, pool, winner);
-            }
-            default -> playGuiRoulette(player, type, pool, winner);
+        if ("WORLD_JUMP".equalsIgnoreCase(chosen)) {
+            playWorldJump(player, type, blockLoc, pool, winner);
+        } else {
+            playWorldCircle(player, type, blockLoc, pool, winner);
         }
     }
 
-    private void playGuiRoulette(Player player, String type,
+    private void playWorldCircle(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Inventory inv = Bukkit.createInventory(null, 27, TextUtil.color("&8Открытие кейса..."));
-        ItemStack glass = createGlass(Material.ORANGE_STAINED_GLASS_PANE, " ");
-        ItemStack pointer = createGlass(Material.HOPPER, "&#FFAA00▼ Ваш приз ▼");
-
-        for (int i = 0; i < 27; i++) {
-            if (i < 9 || i >= 18) inv.setItem(i, glass);
-        }
-        inv.setItem(4, pointer);
-        player.openInventory(inv);
-
-        List<CaseManager.RewardEntry> tape = new ArrayList<>();
-        for (int i = 0; i < 45; i++) {
-            tape.add(pool.get(ThreadLocalRandom.current().nextInt(pool.size())));
-        }
-        tape.set(36, winner);
-
-        new BukkitRunnable() {
-            int index = 0;
-            int ticks = 0;
-            int delay = 1;
-
-            @Override
-            public void run() {
-                ticks++;
-                if (ticks < delay) return;
-                ticks = 0;
-
-                for (int slot = 9; slot < 18; slot++) {
-                    int itemIdx = index + (slot - 9);
-                    if (itemIdx < tape.size()) {
-                        inv.setItem(slot, tape.get(itemIdx).icon());
-                    }
-                }
-
-                if (player.isOnline()) {
-                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.7f, 1.4f);
-                }
-
-                index++;
-                if (index > 20) delay = 2;
-                if (index > 27) delay = 4;
-                if (index > 30) delay = 6;
-
-                if (index > 32) {
-                    cancel();
-                    finishRoll(player, type, null, winner);
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (player.isOnline() && player.getOpenInventory().getTopInventory().equals(inv)) {
-                                player.closeInventory();
-                            }
-                        }
-                    }.runTaskLater(plugin, 30L);
-                }
-            }
-        }.runTaskTimer(plugin, 0L, 1L);
-                                                    }
-      private void playWorldCircle(Player player, String type, Location blockLoc,
-                                 List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.2, 0.5);
+        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.25, 0.5);
         World world = center.getWorld();
         if (world == null) return;
 
@@ -167,22 +100,22 @@ public class AnimationManager {
                     world.spawnParticle(Particle.TOTEM_OF_UNDYING, center, 30, 0.3, 0.3, 0.3, 0.2);
                     world.playSound(center, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
 
-                    finishRoll(player, type, blockLoc, winner);
+                    winner.action().run();
 
                     new BukkitRunnable() {
                         @Override
                         public void run() {
                             removeStand(winStand);
+                            finishRoll(player, type, blockLoc);
                         }
                     }.runTaskLater(plugin, 40L);
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
-    }
-
-    private void playWorldJump(Player player, String type, Location blockLoc,
+                        }
+        private void playWorldJump(Player player, String type, Location blockLoc,
                                List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.1, 0.5);
+        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5);
         World world = center.getWorld();
         if (world == null) return;
 
@@ -219,12 +152,13 @@ public class AnimationManager {
                     cancel();
                     world.spawnParticle(Particle.FIREWORK, center.clone().add(0, 0.6, 0), 25, 0.3, 0.3, 0.3, 0.15);
                     world.playSound(center, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1.0f, 1.0f);
-                    finishRoll(player, type, blockLoc, winner);
+                    winner.action().run();
 
                     new BukkitRunnable() {
                         @Override
                         public void run() {
                             removeStand(stand);
+                            finishRoll(player, type, blockLoc);
                         }
                     }.runTaskLater(plugin, 40L);
                 }
@@ -232,15 +166,29 @@ public class AnimationManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    private void finishRoll(Player player, String type, Location blockLoc, CaseManager.RewardEntry winner) {
+    private void finishRoll(Player player, String type, Location blockLoc) {
         rollingPlayers.remove(player.getUniqueId());
         if (blockLoc != null) {
             busyBlocks.remove(blockLoc.getBlock().getLocation());
         }
-        winner.action().run();
-        if (type.equalsIgnoreCase("free") && player.isOnline()) {
-            player.sendMessage(TextUtil.color("&#55FF55▶ &fВы получили из бесплатного кейса: &e" + winner.display()));
-        }
+        setDecentHologramVisible(type, true);
+    }
+
+    private void setDecentHologramVisible(String type, boolean visible) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("DecentHolograms")) return;
+        String holoName = plugin.getConfig().getString("cases." + type.toLowerCase() + ".hologram-name", type.toLowerCase());
+        try {
+            Class<?> dhApi = Class.forName("eu.decentsoftware.holograms.api.DHAPI");
+            Method getHolo = dhApi.getMethod("getHologram", String.class);
+            Object holo = getHolo.invoke(null, holoName);
+            if (holo != null) {
+                if (visible) {
+                    holo.getClass().getMethod("showAll").invoke(holo);
+                } else {
+                    holo.getClass().getMethod("hideAll").invoke(holo);
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private ArmorStand spawnHologramStand(Location loc, String text, ItemStack helmet) {
@@ -265,23 +213,18 @@ public class AnimationManager {
         }
     }
 
-    private ItemStack createGlass(Material mat, String name) {
-        ItemStack item = new ItemStack(mat);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(Component.text(name));
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
     public void cleanupAll() {
         for (UUID uuid : new HashSet<>(activeEntities)) {
             Entity entity = Bukkit.getEntity(uuid);
             if (entity != null) entity.remove();
+        }
+        for (String type : List.of("free", "donate", "magmustik", "titles")) {
+            setDecentHologramVisible(type, true);
         }
         activeEntities.clear();
         busyBlocks.clear();
         rollingPlayers.clear();
     }
 }
+
+                                   
