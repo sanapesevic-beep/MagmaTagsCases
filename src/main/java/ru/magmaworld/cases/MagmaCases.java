@@ -19,6 +19,7 @@ public class MagmaCases extends JavaPlugin {
     private CaseManager caseManager;
     private AnimationManager animationManager;
     private NamespacedKey keyTypeTag;
+    private NamespacedKey titleIdTag;
 
     @Override
     public void onEnable() {
@@ -26,6 +27,7 @@ public class MagmaCases extends JavaPlugin {
         saveDefaultConfig();
 
         this.keyTypeTag = new NamespacedKey(this, "case_key_type");
+        this.titleIdTag = new NamespacedKey(this, "gui_title_id");
         this.dataManager = new DataManager(this);
         this.animationManager = new AnimationManager(this);
         this.caseManager = new CaseManager(this);
@@ -43,6 +45,7 @@ public class MagmaCases extends JavaPlugin {
             getCommand("titles").setTabCompleter(commandExecutor);
         }
 
+        getServer().getScheduler().runTaskLater(this, () -> dataManager.load(), 40L);
         getLogger().info("MagmaCases успешно запущен!");
     }
 
@@ -115,6 +118,7 @@ public class MagmaCases extends JavaPlugin {
         return expectedType.equalsIgnoreCase(storedType);
     }
 
+    public NamespacedKey getTitleIdTag() { return titleIdTag; }
     public static MagmaCases getInstance() { return instance; }
     public DataManager getDataManager() { return dataManager; }
     public CaseManager getCaseManager() { return caseManager; }
