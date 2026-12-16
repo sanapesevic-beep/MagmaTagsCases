@@ -1,19 +1,19 @@
 settings:
   shop-url: "https://magmaworld.su"
-  # Анимации выбираются случайно при каждом открытии из этого списка:
   animations:
-    - "GUI_ROULETTE"
     - "WORLD_CIRCLE"
     - "WORLD_JUMP"
+    - "WORLD_SPIRAL"
+    - "WORLD_WHEEL"
+  compensation-command: "p give %player% %amount%"
 
 messages:
-  no-keys: "&#FF4444▶ &fУ вас не хватает ключей для открытия! Купить можно тут: &#FFAA00%url%"
+  no-keys: "&#FF4444▶ &fУ вас не хватает ключей! Купить можно тут: &#FFAA00%url%"
   case-busy: "&#FF4444▶ &fЭтот кейс сейчас открывает другой игрок, подождите пару секунд!"
   win-broadcast: "&#FFAA00▶ &fИгрок &#55FF55%player% &fоткрыл %case% &fи выиграл: %prize%"
   title-equipped: "&#55FF55▶ &fВы установили титул: %title%"
   title-removed: "&#FFAA00▶ &fВы сняли текущий титул."
 
-# Настройка сроков для донат-кейса (веса одинаковые = по 20% на каждый)
 donate-durations:
   - id: "15d"
     name: "на 15 дней"
@@ -39,6 +39,8 @@ donate-durations:
 cases:
   free:
     title: "Бесплатный кейс"
+    hologram-name: "freecases"
+    panel-color: "LIME_STAINED_GLASS_PANE"
     key-material: "TRIAL_KEY"
     key-name: "&#55FF55Ключ от Бесплатного кейса"
     lore:
@@ -51,6 +53,8 @@ cases:
 
   donate:
     title: "Кейс с донатом"
+    hologram-name: "npc_cases"
+    panel-color: "ORANGE_STAINED_GLASS_PANE"
     key-material: "OMINOUS_TRIAL_KEY"
     key-name: "&#FF8800Ключ от Кейса с донатом"
     lore:
@@ -109,6 +113,8 @@ cases:
 
   magmustik:
     title: "Кейс с магмустиками"
+    hologram-name: "magmusti"
+    panel-color: "LIGHT_BLUE_STAINED_GLASS_PANE"
     key-material: "OMINOUS_TRIAL_KEY"
     key-name: "&#55AAFFКлюч от Кейса с магмустиками"
     command: "p give %player% %amount%"
@@ -121,7 +127,6 @@ cases:
       - ""
       - "&#55AAFF┃ &fКупить можно тут:"
       - "&#55AAFF┃ &f%url%"
-    # Чистые числа без приписок и скобок
     rewards:
       - amount: 20
         display: "&#88CCFF20"
@@ -162,6 +167,8 @@ cases:
 
   titles:
     title: "Кейс с титулами"
+    hologram-name: "tituls"
+    panel-color: "YELLOW_STAINED_GLASS_PANE"
     key-material: "TRIAL_KEY"
     key-name: "&#FFCC00Ключ от Кейса с титулами"
     lore:
