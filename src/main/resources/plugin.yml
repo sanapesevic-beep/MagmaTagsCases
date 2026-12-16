@@ -1,0 +1,19 @@
+name: MagmaCases
+version: 1.0.0
+main: ru.magmaworld.cases.MagmaCases
+api-version: '1.21'
+softdepend: [LuckPerms, PlayerPoints, PlaceholderAPI]
+
+commands:
+  case:
+    description: Управление кейсами и титулами
+    aliases: [cases, mc]
+  titles:
+    description: Меню выбора титулов
+    aliases: [tags, титулы]
+
+permissions:
+  magmacases.admin:
+    description: Доступ к настройке кейсов, выдаче ключей и созданию титулов
+    default: op
+    
