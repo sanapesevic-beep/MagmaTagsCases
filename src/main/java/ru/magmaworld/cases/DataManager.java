@@ -19,12 +19,14 @@ public class DataManager {
     private FileConfiguration dataConfig;
 
     private final Map<String, Location> caseBlocks = new HashMap<>();
-    private final List<ItemStack> freeRewards = new ArrayList<>();
+    private final List<FreeRewardItem> freeRewards = new ArrayList<>();
     private final Map<String, TitleData> titles = new LinkedHashMap<>();
     private final Map<UUID, Set<String>> unlockedTitles = new HashMap<>();
     private final Map<UUID, String> activeTitles = new HashMap<>();
+    private final Map<UUID, Map<String, Integer>> virtualKeys = new HashMap<>();
 
     public record TitleData(String id, String display, double chance) {}
+    public record FreeRewardItem(ItemStack item, double chance) {}
 
     public DataManager(MagmaCases plugin) {
         this.plugin = plugin;
@@ -50,20 +52,22 @@ public class DataManager {
                 String worldName = blocksSec.getString(type + ".world");
                 World world = worldName != null ? Bukkit.getWorld(worldName) : null;
                 if (world != null) {
-                    double x = blocksSec.getDouble(type + ".x");
-                    double y = blocksSec.getDouble(type + ".y");
-                    double z = blocksSec.getDouble(type + ".z");
-                    caseBlocks.put(type.toLowerCase(), new Location(world, x, y, z));
+                    caseBlocks.put(type.toLowerCase(), new Location(world,
+                            blocksSec.getDouble(type + ".x"),
+                            blocksSec.getDouble(type + ".y"),
+                            blocksSec.getDouble(type + ".z")));
                 }
             }
         }
 
         freeRewards.clear();
-        List<?> rawItems = dataConfig.getList("free-rewards");
-        if (rawItems != null) {
-            for (Object obj : rawItems) {
-                if (obj instanceof ItemStack item) {
-                    freeRewards.add(item);
+        ConfigurationSection freeSec = dataConfig.getConfigurationSection("free-rewards");
+        if (freeSec != null) {
+            for (String key : freeSec.getKeys(false)) {
+                ItemStack item = freeSec.getItemStack(key + ".item");
+                double chance = freeSec.getDouble(key + ".chance", 10.0);
+                if (item != null) {
+                    freeRewards.add(new FreeRewardItem(item, chance));
                 }
             }
         }
@@ -80,23 +84,30 @@ public class DataManager {
 
         unlockedTitles.clear();
         activeTitles.clear();
+        virtualKeys.clear();
         ConfigurationSection playersSec = dataConfig.getConfigurationSection("players");
         if (playersSec != null) {
             for (String uuidStr : playersSec.getKeys(false)) {
                 try {
                     UUID uuid = UUID.fromString(uuidStr);
-                    List<String> list = playersSec.getStringList(uuidStr + ".unlocked");
-                    unlockedTitles.put(uuid, new HashSet<>(list));
+                    unlockedTitles.put(uuid, new HashSet<>(playersSec.getStringList(uuidStr + ".unlocked")));
                     String active = playersSec.getString(uuidStr + ".active");
                     if (active != null && !active.isEmpty()) {
                         activeTitles.put(uuid, active);
+                    }
+                    ConfigurationSection keysSec = playersSec.getConfigurationSection(uuidStr + ".keys");
+                    if (keysSec != null) {
+                        Map<String, Integer> map = new HashMap<>();
+                        for (String kType : keysSec.getKeys(false)) {
+                            map.put(kType.toLowerCase(), keysSec.getInt(kType));
+                        }
+                        virtualKeys.put(uuid, map);
                     }
                 } catch (IllegalArgumentException ignored) {}
             }
         }
     }
-
-    public void save() {
+        public void save() {
         dataConfig.set("blocks", null);
         for (Map.Entry<String, Location> entry : caseBlocks.entrySet()) {
             Location loc = entry.getValue();
@@ -109,7 +120,12 @@ public class DataManager {
             }
         }
 
-        dataConfig.set("free-rewards", freeRewards);
+        dataConfig.set("free-rewards", null);
+        for (int i = 0; i < freeRewards.size(); i++) {
+            FreeRewardItem fri = freeRewards.get(i);
+            dataConfig.set("free-rewards." + i + ".item", fri.item());
+            dataConfig.set("free-rewards." + i + ".chance", fri.chance());
+        }
 
         dataConfig.set("titles", null);
         for (TitleData title : titles.values()) {
@@ -121,12 +137,21 @@ public class DataManager {
         dataConfig.set("players", null);
         Set<UUID> allPlayers = new HashSet<>(unlockedTitles.keySet());
         allPlayers.addAll(activeTitles.keySet());
+        allPlayers.addAll(virtualKeys.keySet());
         for (UUID uuid : allPlayers) {
             String path = "players." + uuid;
             Set<String> unlocked = unlockedTitles.getOrDefault(uuid, Collections.emptySet());
             dataConfig.set(path + ".unlocked", new ArrayList<>(unlocked));
             if (activeTitles.containsKey(uuid)) {
                 dataConfig.set(path + ".active", activeTitles.get(uuid));
+            }
+            Map<String, Integer> keysMap = virtualKeys.get(uuid);
+            if (keysMap != null) {
+                for (Map.Entry<String, Integer> kEntry : keysMap.entrySet()) {
+                    if (kEntry.getValue() > 0) {
+                        dataConfig.set(path + ".keys." + kEntry.getKey(), kEntry.getValue());
+                    }
+                }
             }
         }
 
@@ -156,14 +181,34 @@ public class DataManager {
         return caseBlocks.get(type.toLowerCase());
     }
 
-    public List<ItemStack> getFreeRewards() {
+    public List<FreeRewardItem> getFreeRewards() {
         return freeRewards;
     }
 
-    public void setFreeRewards(List<ItemStack> items) {
+    public void setFreeRewards(List<FreeRewardItem> items) {
         freeRewards.clear();
         freeRewards.addAll(items);
         save();
+    }
+
+    public int getVirtualKeys(UUID uuid, String type) {
+        return virtualKeys.getOrDefault(uuid, Collections.emptyMap()).getOrDefault(type.toLowerCase(), 0);
+    }
+
+    public void addVirtualKeys(UUID uuid, String type, int amount) {
+        String cleanType = type.toLowerCase();
+        Map<String, Integer> map = virtualKeys.computeIfAbsent(uuid, k -> new HashMap<>());
+        map.put(cleanType, Math.max(0, map.getOrDefault(cleanType, 0) + amount));
+        save();
+    }
+
+    public boolean consumeVirtualKey(UUID uuid, String type) {
+        String cleanType = type.toLowerCase();
+        int current = getVirtualKeys(uuid, cleanType);
+        if (current <= 0) return false;
+        virtualKeys.get(uuid).put(cleanType, current - 1);
+        save();
+        return true;
     }
 
     public Map<String, TitleData> getTitles() {
@@ -176,8 +221,19 @@ public class DataManager {
     }
 
     public boolean removeTitle(String id) {
-        boolean removed = titles.remove(id.toLowerCase()) != null;
-        if (removed) save();
+        String cleanId = id.toLowerCase();
+        boolean removed = titles.remove(cleanId) != null;
+        if (removed) {
+            for (UUID uuid : unlockedTitles.keySet()) {
+                unlockedTitles.get(uuid).remove(cleanId);
+            }
+            for (UUID uuid : new HashSet<>(activeTitles.keySet())) {
+                if (cleanId.equals(activeTitles.get(uuid))) {
+                    setActiveTitle(uuid, null);
+                }
+            }
+            save();
+        }
         return removed;
     }
 
@@ -190,6 +246,17 @@ public class DataManager {
         save();
     }
 
+    public boolean takeTitle(UUID uuid, String titleId) {
+        String cleanId = titleId.toLowerCase();
+        Set<String> set = unlockedTitles.get(uuid);
+        boolean had = set != null && set.remove(cleanId);
+        if (cleanId.equals(activeTitles.get(uuid))) {
+            setActiveTitle(uuid, null);
+        }
+        if (had) save();
+        return had;
+    }
+
     public String getActiveTitleId(UUID uuid) {
         return activeTitles.get(uuid);
     }
@@ -197,8 +264,10 @@ public class DataManager {
     public void setActiveTitle(UUID uuid, String titleId) {
         if (titleId == null) {
             activeTitles.remove(uuid);
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                    "lp user " + Bukkit.getOfflinePlayer(uuid).getName() + " meta clearsuffix");
+            String playerName = Bukkit.getOfflinePlayer(uuid).getName();
+            if (playerName != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + playerName + " meta clearsuffix");
+            }
         } else {
             String cleanId = titleId.toLowerCase();
             activeTitles.put(uuid, cleanId);
@@ -212,4 +281,4 @@ public class DataManager {
         }
         save();
     }
-                  }
+}
