@@ -8,7 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -53,7 +52,6 @@ public class AnimationManager {
         }
     }
 
-    // 1. Горизонтальный круг (как на HolyWorld) с взлётом победителя в самый верх
     private void playWorldCircle(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location center = blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5);
@@ -101,7 +99,6 @@ public class AnimationManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    // 2. Вертикальное колесо перед игроком с остановкой победителя в самой верхней точке
     private void playWorldWheel(Player player, String type, Location blockLoc,
                                 List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location center = blockLoc.getBlock().getLocation().add(0.5, 1.8, 0.5);
@@ -156,7 +153,6 @@ public class AnimationManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    // 3. Спираль вверх из блока кейса
     private void playWorldSpiral(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location base = blockLoc.getBlock().getLocation().add(0.5, 0.8, 0.5);
@@ -196,9 +192,8 @@ public class AnimationManager {
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
-                                    }
-                        // 4. Быстрая смена призов над кейсом с фейерверком
-    private void playWorldJump(Player player, String type, Location blockLoc,
+                                  }
+       private void playWorldJump(Player player, String type, Location blockLoc,
                                List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location center = blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5);
         World world = center.getWorld();
@@ -239,7 +234,6 @@ public class AnimationManager {
         }.runTaskTimer(plugin, 0L, 1L);
     }
 
-    // Финальный показ победителя в самом верху над кейсом (как на HolyWorld)
     private void elevateWinner(Player player, String type, Location blockLoc, Location center,
                                ArmorStand winStand, CaseManager.RewardEntry winner) {
         World world = center.getWorld();
@@ -272,20 +266,8 @@ public class AnimationManager {
     private void setDecentHologramVisible(String type, boolean visible) {
         if (!Bukkit.getPluginManager().isPluginEnabled("DecentHolograms")) return;
         String holoName = plugin.getConfig().getString("cases." + type.toLowerCase() + ".hologram-name", type.toLowerCase());
-        try {
-            Class<?> dhApi = Class.forName("eu.decentsoftware.holograms.api.DHAPI");
-            Method getHolo = dhApi.getMethod("getHologram", String.class);
-            Object holo = getHolo.invoke(null, holoName);
-            if (holo != null) {
-                Method getLoc = holo.getClass().getMethod("getLocation");
-                Location loc = (Location) getLoc.invoke(holo);
-                if (loc != null) {
-                    Location target = visible ? loc.clone().add(0, 500, 0) : loc.clone().subtract(0, 500, 0);
-                    Method moveHolo = dhApi.getMethod("moveHologram", String.class, Location.class);
-                    moveHolo.invoke(null, holoName, target);
-                }
-            }
-        } catch (Exception ignored) {}
+        String cmd = visible ? "dh enable " + holoName : "dh disable " + holoName;
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
     }
 
     private ArmorStand spawnHologramStand(Location loc, String text, ItemStack helmet, boolean small) {
@@ -320,4 +302,4 @@ public class AnimationManager {
         busyBlocks.clear();
         rollingPlayers.clear();
     }
-}
+            }
