@@ -261,7 +261,7 @@ public class DataManager {
         return activeTitles.get(uuid);
     }
 
-    public void setActiveTitle(UUID uuid, String titleId) {
+        public void setActiveTitle(UUID uuid, String titleId) {
         if (titleId == null) {
             activeTitles.remove(uuid);
             String playerName = Bukkit.getOfflinePlayer(uuid).getName();
@@ -274,11 +274,10 @@ public class DataManager {
             TitleData data = titles.get(cleanId);
             if (data != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
                 String playerName = Bukkit.getOfflinePlayer(uuid).getName();
-                String suffix = TextUtil.toLegacy(" " + data.display());
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                        "lp user " + playerName + " meta setsuffix 100 \"" + suffix + "\"");
+                        "lp user " + playerName + " meta setsuffix 100 \" " + data.display() + "\"");
             }
         }
         save();
-    }
-}
+        }
+    
