@@ -87,8 +87,7 @@ public class GuiListener implements Listener {
         int[] graySlots = {2, 3, 4, 5, 6, 38, 39, 40, 41, 42};
         for (int s : colorSlots) inv.setItem(s, colorPane);
         for (int s : graySlots) inv.setItem(s, grayPane);
-
-        int keys = plugin.countPlayerKeys(player, cleanType);
+                int keys = plugin.countPlayerKeys(player, cleanType);
         String url = plugin.getConfig().getString("settings.shop-url", "https://magmaworld.su");
         String matName = plugin.getConfig().getString("cases." + cleanType + ".key-material", "TRIAL_KEY");
         Material mat = Material.matchMaterial(matName);
@@ -125,7 +124,199 @@ public class GuiListener implements Listener {
         }
         player.openInventory(inv);
     }
-        @EventHandler
+
+    private ItemStack attachChanceLore(ItemStack item, double chance) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().set(chanceTag, PersistentDataType.DOUBLE, chance);
+            List<String> lore = new ArrayList<>();
+            if (meta.hasLore() && meta.getLore() != null) {
+                for (String line : meta.getLore()) {
+                    if (!line.contains("Шанс выпадения:") && !line.contains("ЛКМ:") && !line.contains("Shift+ЛКМ:")) {
+                        lore.add(line);
+                    }
+                }
+            }
+            lore.add("");
+            lore.add("&#FFAA00▶ &fШанс выпадения: &#55FF55" + (int) chance + "%");
+            lore.add("&7ЛКМ: &fИзменить шанс (1% - 100%)");
+            lore.add("&7Shift+ЛКМ: &#FF4444Удалить предмет");
+            meta.lore(TextUtil.colorList(lore));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private ItemStack stripEditorLore(ItemStack item) {
+        ItemStack clean = item.clone();
+        ItemMeta meta = clean.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().remove(chanceTag);
+            if (meta.hasLore() && meta.getLore() != null) {
+                List<String> cleanLore = new ArrayList<>();
+                for (String line : meta.getLore()) {
+                    if (!line.contains("Шанс выпадения:") && !line.contains("ЛКМ:") && !line.contains("Shift+ЛКМ:")) {
+                        cleanLore.add(line);
+                    }
+                }
+                while (!cleanLore.isEmpty() && cleanLore.get(cleanLore.size() - 1).isEmpty()) {
+                    cleanLore.remove(cleanLore.size() - 1);
+                }
+                meta.lore(cleanLore.isEmpty() ? null : TextUtil.colorList(cleanLore));
+            }
+            clean.setItemMeta(meta);
+        }
+        return clean;
+    }
+        public void openTitlesMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(new TitlesMenuHolder(), 54, TextUtil.color("&8Титулы"));
+        ItemStack border = createPane(Material.ORANGE_STAINED_GLASS_PANE);
+
+        int[] borderSlots = {0,1,2,3,4,5,6,7,8, 9,17, 18,26, 27,35, 36,44, 45,46,47,48,50,51,52,53};
+        for (int s : borderSlots) inv.setItem(s, border);
+
+        ItemStack reset = new ItemStack(Material.BARRIER);
+        ItemMeta rMeta = reset.getItemMeta();
+        if (rMeta != null) {
+            rMeta.displayName(TextUtil.color("&#FF4444Снять текущий титул"));
+            reset.setItemMeta(rMeta);
+        }
+        inv.setItem(49, reset);
+
+        String activeId = plugin.getDataManager().getActiveTitleId(player.getUniqueId());
+        int slot = 10;
+        for (DataManager.TitleData title : plugin.getDataManager().getTitles().values()) {
+            while (slot < 44 && (slot % 9 == 0 || slot % 9 == 8)) slot++;
+            if (slot >= 44) break;
+
+            boolean unlocked = plugin.getDataManager().hasTitle(player.getUniqueId(), title.id())
+                    || player.hasPermission("magmacases.admin");
+            boolean isEquipped = title.id().equalsIgnoreCase(activeId);
+
+            ItemStack icon = new ItemStack(unlocked ? Material.PAPER : Material.GRAY_DYE);
+            ItemMeta meta = icon.getItemMeta();
+            if (meta != null) {
+                meta.displayName(TextUtil.color(title.display()));
+                meta.getPersistentDataContainer().set(plugin.getTitleIdTag(), PersistentDataType.STRING, title.id());
+                List<String> lore = new ArrayList<>();
+                lore.add("");
+                if (isEquipped) {
+                    lore.add("&#55FF55✔ Установлен сейчас");
+                } else if (unlocked) {
+                    lore.add("&#FFAA00▶ Нажмите, чтобы установить этот титул");
+                } else {
+                    lore.add("&#FF4444✖ Не открыт");
+                    lore.add("&7Можно выбить в Кейсе с титулами!");
+                }
+                meta.lore(TextUtil.colorList(lore));
+                if (isEquipped) {
+                    meta.addEnchant(Enchantment.UNBREAKING, 1, true);
+                    meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+                }
+                icon.setItemMeta(meta);
+            }
+            inv.setItem(slot++, icon);
+        }
+
+        player.openInventory(inv);
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        InventoryHolder holder = event.getInventory().getHolder();
+
+        if (holder instanceof FreeEditorHolder) {
+            int raw = event.getRawSlot();
+            if (raw >= 0 && raw < 54) {
+                ItemStack current = event.getCurrentItem();
+                if (current != null && current.getType() != Material.AIR) {
+                    event.setCancelled(true);
+                    if (event.getClick() == ClickType.SHIFT_LEFT || event.getClick() == ClickType.SHIFT_RIGHT) {
+                        event.getInventory().setItem(raw, null);
+                        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.8f, 1.0f);
+                    } else {
+                        double curChance = 10.0;
+                        if (current.hasItemMeta() && current.getItemMeta().getPersistentDataContainer().has(chanceTag, PersistentDataType.DOUBLE)) {
+                            curChance = current.getItemMeta().getPersistentDataContainer().get(chanceTag, PersistentDataType.DOUBLE);
+                        }
+                        int idx = chanceSteps.indexOf(curChance);
+                        double nextChance = chanceSteps.get((idx + 1) % chanceSteps.size());
+                        event.getInventory().setItem(raw, attachChanceLore(current, nextChance));
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.3f);
+                    }
+                }
+            }
+            return;
+        }
+
+            if (holder instanceof CaseMenuHolder caseHolder) {
+            event.setCancelled(true);
+            if (event.getRawSlot() != 22) return;
+
+            String type = caseHolder.type();
+            Location loc = caseHolder.blockLoc();
+
+            if (plugin.getAnimationManager().isPlayerRolling(player.getUniqueId())) return;
+            if (plugin.getAnimationManager().isBlockBusy(loc)) {
+                player.closeInventory();
+                player.sendMessage(TextUtil.color(plugin.getConfig().getString("messages.case-busy", "")));
+                return;
+            }
+
+            List<CaseManager.RewardEntry> pool = plugin.getCaseManager().buildPool(player, type);
+            if (pool.isEmpty()) {
+                player.closeInventory();
+                if (type.equalsIgnoreCase("titles") && !plugin.getDataManager().getTitles().isEmpty()) {
+                    player.sendMessage(TextUtil.color("&#55FF55▶ &fВы уже собрали абсолютно все титулы сервера!"));
+                } else {
+                    player.sendMessage(TextUtil.color("&#FF4444▶ &fВ этом кейсе пока нет настроенных наград!"));
+                }
+                return;
+            }
+
+            if (!plugin.consumePlayerKey(player, type)) {
+                player.closeInventory();
+                String url = plugin.getConfig().getString("settings.shop-url", "https://magmaworld.su");
+                String msg = plugin.getConfig().getString("messages.no-keys", "").replace("%url%", url);
+                player.sendMessage(TextUtil.color(msg));
+                player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+                return;
+            }
+
+            player.closeInventory();
+            CaseManager.RewardEntry winner = plugin.getCaseManager().pickWeighted(pool);
+            plugin.getAnimationManager().startRandomAnimation(player, type, loc, pool, winner);
+            return;
+        }
+
+        if (holder instanceof TitlesMenuHolder) {
+            event.setCancelled(true);
+            int slot = event.getRawSlot();
+            if (slot == 49) {
+                plugin.getDataManager().setActiveTitle(player.getUniqueId(), null);
+                player.sendMessage(TextUtil.color(plugin.getConfig().getString("messages.title-removed", "")));
+                openTitlesMenu(player);
+                return;
+            }
+
+            ItemStack clicked = event.getCurrentItem();
+            if (clicked == null || clicked.getType() != Material.PAPER || !clicked.hasItemMeta()) return;
+
+            String titleId = clicked.getItemMeta().getPersistentDataContainer().get(plugin.getTitleIdTag(), PersistentDataType.STRING);
+            if (titleId != null && plugin.getDataManager().getTitles().containsKey(titleId)) {
+                DataManager.TitleData title = plugin.getDataManager().getTitles().get(titleId);
+                plugin.getDataManager().setActiveTitle(player.getUniqueId(), title.id());
+                String msg = plugin.getConfig().getString("messages.title-equipped", "")
+                        .replace("%title%", title.display());
+                player.sendMessage(TextUtil.color(msg));
+                player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.2f);
+                openTitlesMenu(player);
+            }
+        }
+    }
+
+    @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof FreeEditorHolder) {
             List<DataManager.FreeRewardItem> saved = new ArrayList<>();
