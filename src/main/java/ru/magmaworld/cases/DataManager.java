@@ -278,6 +278,6 @@ public class DataManager {
                         "lp user " + playerName + " meta setsuffix 100 \" " + data.display() + "\"");
             }
         }
-        save();
-        }
-    
+                save();
+    }
+}
