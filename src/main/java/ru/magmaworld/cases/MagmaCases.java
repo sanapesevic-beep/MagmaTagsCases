@@ -40,6 +40,7 @@ public class MagmaCases extends JavaPlugin {
         }
         if (getCommand("titles") != null) {
             getCommand("titles").setExecutor(commandExecutor);
+            getCommand("titles").setTabCompleter(commandExecutor);
         }
 
         getLogger().info("MagmaCases успешно запущен!");
@@ -80,7 +81,7 @@ public class MagmaCases extends JavaPlugin {
 
     public int countPlayerKeys(Player player, String type) {
         String cleanType = type.toLowerCase();
-        int count = 0;
+        int count = dataManager.getVirtualKeys(player.getUniqueId(), cleanType);
         for (ItemStack item : player.getInventory().getContents()) {
             if (isValidKey(item, cleanType)) {
                 count += item.getAmount();
@@ -91,6 +92,9 @@ public class MagmaCases extends JavaPlugin {
 
     public boolean consumePlayerKey(Player player, String type) {
         String cleanType = type.toLowerCase();
+        if (dataManager.consumeVirtualKey(player.getUniqueId(), cleanType)) {
+            return true;
+        }
         for (int i = 0; i < player.getInventory().getSize(); i++) {
             ItemStack item = player.getInventory().getItem(i);
             if (isValidKey(item, cleanType)) {
