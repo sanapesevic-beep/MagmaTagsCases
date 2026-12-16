@@ -13,6 +13,9 @@ import java.util.concurrent.ThreadLocalRandom;
 public class CaseManager {
 
     private final MagmaCases plugin;
+    private final List<String> groupHierarchy = List.of(
+            "spark", "ember", "pyro", "aether", "void", "chrono", "inferno", "magma"
+    );
 
     public record RewardEntry(String display, ItemStack icon, double weight, Runnable action) {}
 
@@ -26,16 +29,15 @@ public class CaseManager {
 
         switch (cleanType) {
             case "free" -> {
-                List<ItemStack> items = plugin.getDataManager().getFreeRewards();
-                for (ItemStack item : items) {
+                for (DataManager.FreeRewardItem fri : plugin.getDataManager().getFreeRewards()) {
+                    ItemStack item = fri.item();
                     if (item == null || item.getType() == Material.AIR) continue;
                     ItemStack clone = item.clone();
-                    String name = clone.hasItemMeta() && clone.getItemMeta().hasDisplayName()
-                            ? TextUtil.toLegacy(clone.getItemMeta().getDisplayName())
-                            : clone.getType().name();
-                    pool.add(new RewardEntry(name, clone, 10.0, () -> {
+                    String ruName = MaterialUtil.getRussianName(clone);
+                    pool.add(new RewardEntry("&f" + ruName, clone, fri.chance(), () -> {
                         HashMap<Integer, ItemStack> left = player.getInventory().addItem(clone.clone());
                         left.values().forEach(drop -> player.getWorld().dropItemNaturally(player.getLocation(), drop));
+                        broadcastWin(player, "free", "&f" + ruName);
                     }));
                 }
             }
@@ -44,7 +46,7 @@ public class CaseManager {
                 List<Map<?, ?>> durations = plugin.getConfig().getMapList("donate-durations");
                 if (sec != null && !durations.isEmpty()) {
                     for (String key : sec.getKeys(false)) {
-                        String group = sec.getString(key + ".group", key);
+                        String group = sec.getString(key + ".group", key).toLowerCase();
                         String display = sec.getString(key + ".display", key);
                         double chance = sec.getDouble(key + ".chance", 10.0);
                         Material mat = Material.matchMaterial(sec.getString(key + ".material", "NETHER_STAR"));
@@ -53,15 +55,27 @@ public class CaseManager {
                         ItemStack icon = createIcon(mat, display);
 
                         pool.add(new RewardEntry(display, icon, chance, () -> {
-                            Map<?, ?> chosenDur = pickRandomDuration(durations);
-                            String durName = String.valueOf(chosenDur.get("name"));
-                            String cmd = String.valueOf(chosenDur.get("command"))
-                                    .replace("%player%", player.getName())
-                                    .replace("%group%", group);
-                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                            int currentRank = getPlayerRankIndex(player);
+                            int wonRank = groupHierarchy.indexOf(group);
 
-                            String fullPrize = display + " &f(" + durName + ")";
-                            broadcastWin(player, "donate", fullPrize);
+                            if (currentRank != -1 && wonRank != -1 && wonRank <= currentRank) {
+                                String compCmd = plugin.getConfig().getString("settings.compensation-command", "p give %player% %amount%")
+                                        .replace("%player%", player.getName())
+                                        .replace("%amount%", "100");
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), compCmd);
+                                player.sendMessage(TextUtil.color("&#FFAA00▶ &fУ вас уже есть эта привилегия или выше! Начислено &#55AAFF100 &fмагмустиков."));
+                                broadcastWin(player, "donate", display + " &7(компенсация 100)");
+                            } else {
+                                Map<?, ?> chosenDur = pickRandomDuration(durations);
+                                String durName = String.valueOf(chosenDur.get("name"));
+                                String cmd = String.valueOf(chosenDur.get("command"))
+                                        .replace("%player%", player.getName())
+                                        .replace("%group%", group);
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+
+                                String fullPrize = display + " &f(" + durName + ")";
+                                broadcastWin(player, "donate", fullPrize);
+                            }
                         }));
                     }
                 }
@@ -85,6 +99,9 @@ public class CaseManager {
             }
             case "titles" -> {
                 for (DataManager.TitleData title : plugin.getDataManager().getTitles().values()) {
+                    if (plugin.getDataManager().hasTitle(player.getUniqueId(), title.id())) {
+                        continue;
+                    }
                     ItemStack icon = createIcon(Material.NAME_TAG, title.display());
                     pool.add(new RewardEntry(title.display(), icon, title.chance(), () -> {
                         plugin.getDataManager().unlockTitle(player.getUniqueId(), title.id());
@@ -94,6 +111,15 @@ public class CaseManager {
             }
         }
         return pool;
+    }
+
+    private int getPlayerRankIndex(Player player) {
+        for (int i = groupHierarchy.size() - 1; i >= 0; i--) {
+            if (player.hasPermission("group." + groupHierarchy.get(i))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public RewardEntry pickWeighted(List<RewardEntry> pool) {
@@ -142,4 +168,5 @@ public class CaseManager {
         }
         return item;
     }
-}
+                            }
+                     
