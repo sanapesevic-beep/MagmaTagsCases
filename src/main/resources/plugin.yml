@@ -16,4 +16,5 @@ permissions:
   magmacases.admin:
     description: Доступ к настройке кейсов, выдаче ключей и созданию титулов
     default: op
+    softdepend: [LuckPerms, PlayerPoints, PlaceholderAPI, DecentHolograms, Multiverse-Core, My_Worlds]
     
