@@ -11,6 +11,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -19,6 +20,8 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.NamespacedKey;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +29,12 @@ import java.util.List;
 public class GuiListener implements Listener {
 
     private final MagmaCases plugin;
+    private final NamespacedKey chanceTag;
+    private final List<Double> chanceSteps = List.of(1.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 75.0, 100.0);
 
     public GuiListener(MagmaCases plugin) {
         this.plugin = plugin;
+        this.chanceTag = new NamespacedKey(plugin, "free_item_chance");
     }
 
     public record CaseMenuHolder(String type, Location blockLoc) implements InventoryHolder {
@@ -70,6 +76,19 @@ public class GuiListener implements Listener {
         String title = plugin.getConfig().getString("cases." + cleanType + ".title", "Кейс");
         Inventory inv = Bukkit.createInventory(new CaseMenuHolder(cleanType, blockLoc), 45, TextUtil.color("&8" + title));
 
+        // Красивая рамка из панелек как на FrameCube
+        String panelName = plugin.getConfig().getString("cases." + cleanType + ".panel-color", "ORANGE_STAINED_GLASS_PANE");
+        Material panelMat = Material.matchMaterial(panelName);
+        if (panelMat == null) panelMat = Material.ORANGE_STAINED_GLASS_PANE;
+
+        ItemStack colorPane = createPane(panelMat);
+        ItemStack grayPane = createPane(Material.GRAY_STAINED_GLASS_PANE);
+
+        int[] colorSlots = {0, 1, 7, 8, 9, 17, 27, 35, 36, 37, 43, 44};
+        int[] graySlots = {2, 3, 4, 5, 6, 38, 39, 40, 41, 42};
+        for (int s : colorSlots) inv.setItem(s, colorPane);
+        for (int s : graySlots) inv.setItem(s, grayPane);
+
         int keys = plugin.countPlayerKeys(player, cleanType);
         String url = plugin.getConfig().getString("settings.shop-url", "https://magmaworld.su");
         String matName = plugin.getConfig().getString("cases." + cleanType + ".key-material", "TRIAL_KEY");
@@ -97,23 +116,64 @@ public class GuiListener implements Listener {
         inv.setItem(22, keyItem);
         player.openInventory(inv);
     }
-      public void openFreeEditor(Player player) {
+
+                    public void openFreeEditor(Player player) {
         Inventory inv = Bukkit.createInventory(new FreeEditorHolder(), 54, TextUtil.color("&8Редактор Бесплатного кейса"));
-        List<ItemStack> items = plugin.getDataManager().getFreeRewards();
+        List<DataManager.FreeRewardItem> items = plugin.getDataManager().getFreeRewards();
         for (int i = 0; i < Math.min(items.size(), 54); i++) {
-            inv.setItem(i, items.get(i));
+            DataManager.FreeRewardItem fri = items.get(i);
+            inv.setItem(i, attachChanceLore(fri.item().clone(), fri.chance()));
         }
         player.openInventory(inv);
     }
 
+    private ItemStack attachChanceLore(ItemStack item, double chance) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().set(chanceTag, PersistentDataType.DOUBLE, chance);
+            List<String> lore = new ArrayList<>();
+            if (meta.hasLore() && meta.getLore() != null) {
+                for (String line : meta.getLore()) {
+                    if (!line.contains("Шанс выпадения:") && !line.contains("ЛКМ:") && !line.contains("Shift+ЛКМ:")) {
+                        lore.add(line);
+                    }
+                }
+            }
+            lore.add("");
+            lore.add("&#FFAA00▶ &fШанс выпадения: &#55FF55" + (int) chance + "%");
+            lore.add("&7ЛКМ: &fИзменить шанс (1% - 100%)");
+            lore.add("&7Shift+ЛКМ: &#FF4444Удалить предмет");
+            meta.lore(TextUtil.colorList(lore));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private ItemStack stripEditorLore(ItemStack item) {
+        ItemStack clean = item.clone();
+        ItemMeta meta = clean.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().remove(chanceTag);
+            if (meta.hasLore() && meta.getLore() != null) {
+                List<String> cleanLore = new ArrayList<>();
+                for (String line : meta.getLore()) {
+                    if (!line.contains("Шанс выпадения:") && !line.contains("ЛКМ:") && !line.contains("Shift+ЛКМ:")) {
+                        cleanLore.add(line);
+                    }
+                }
+                while (!cleanLore.isEmpty() && cleanLore.get(cleanLore.size() - 1).isEmpty()) {
+                    cleanLore.remove(cleanLore.size() - 1);
+                }
+                meta.lore(cleanLore.isEmpty() ? null : TextUtil.colorList(cleanLore));
+            }
+            clean.setItemMeta(meta);
+        }
+        return clean;
+    }
+
     public void openTitlesMenu(Player player) {
         Inventory inv = Bukkit.createInventory(new TitlesMenuHolder(), 54, TextUtil.color("&8Титулы"));
-        ItemStack border = new ItemStack(Material.ORANGE_STAINED_GLASS_PANE);
-        ItemMeta bMeta = border.getItemMeta();
-        if (bMeta != null) {
-            bMeta.displayName(TextUtil.color(" "));
-            border.setItemMeta(bMeta);
-        }
+        ItemStack border = createPane(Material.ORANGE_STAINED_GLASS_PANE);
 
         int[] borderSlots = {0,1,2,3,4,5,6,7,8, 9,17, 18,26, 27,35, 36,44, 45,46,47,48,50,51,52,53};
         for (int s : borderSlots) inv.setItem(s, border);
@@ -161,17 +221,39 @@ public class GuiListener implements Listener {
         }
 
         player.openInventory(inv);
-              }
-      @EventHandler
+    }
+
+    @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         InventoryHolder holder = event.getInventory().getHolder();
 
-        if (event.getView().title().equals(TextUtil.color("&8Открытие кейса..."))) {
-            event.setCancelled(true);
+        // Редактор бесплатного кейса: клик по предмету меняет шанс 1%..100%, Shift+ЛКМ удаляет
+        if (holder instanceof FreeEditorHolder) {
+            int raw = event.getRawSlot();
+            if (raw >= 0 && raw < 54) {
+                ItemStack current = event.getCurrentItem();
+                if (current != null && current.getType() != Material.AIR) {
+                    event.setCancelled(true);
+                    if (event.getClick() == ClickType.SHIFT_LEFT || event.getClick() == ClickType.SHIFT_RIGHT) {
+                        event.getInventory().setItem(raw, null);
+                        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.8f, 1.0f);
+                    } else {
+                        double curChance = 10.0;
+                        if (current.hasItemMeta() && current.getItemMeta().getPersistentDataContainer().has(chanceTag, PersistentDataType.DOUBLE)) {
+                            curChance = current.getItemMeta().getPersistentDataContainer().get(chanceTag, PersistentDataType.DOUBLE);
+                        }
+                        int idx = chanceSteps.indexOf(curChance);
+                        double nextChance = chanceSteps.get((idx + 1) % chanceSteps.size());
+                        event.getInventory().setItem(raw, attachChanceLore(current, nextChance));
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.3f);
+                    }
+                }
+            }
             return;
         }
 
+        // Меню открытия кейса
         if (holder instanceof CaseMenuHolder caseHolder) {
             event.setCancelled(true);
             if (event.getRawSlot() != 22) return;
@@ -189,7 +271,11 @@ public class GuiListener implements Listener {
             List<CaseManager.RewardEntry> pool = plugin.getCaseManager().buildPool(player, type);
             if (pool.isEmpty()) {
                 player.closeInventory();
-                player.sendMessage(TextUtil.color("&#FF4444▶ &fВ этом кейсе пока нет настроенных наград!"));
+                if (type.equalsIgnoreCase("titles") && !plugin.getDataManager().getTitles().isEmpty()) {
+                    player.sendMessage(TextUtil.color("&#55FF55▶ &fВы уже собрали абсолютно все титулы сервера!"));
+                } else {
+                    player.sendMessage(TextUtil.color("&#FF4444▶ &fВ этом кейсе пока нет настроенных наград!"));
+                }
                 return;
             }
 
@@ -208,6 +294,7 @@ public class GuiListener implements Listener {
             return;
         }
 
+        // Меню выбора титулов
         if (holder instanceof TitlesMenuHolder) {
             event.setCancelled(true);
             int slot = event.getRawSlot();
@@ -239,14 +326,28 @@ public class GuiListener implements Listener {
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof FreeEditorHolder) {
-            List<ItemStack> saved = new ArrayList<>();
+            List<DataManager.FreeRewardItem> saved = new ArrayList<>();
             for (ItemStack item : event.getInventory().getContents()) {
                 if (item != null && item.getType() != Material.AIR) {
-                    saved.add(item.clone());
+                    double chance = 10.0;
+                    if (item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(chanceTag, PersistentDataType.DOUBLE)) {
+                        chance = item.getItemMeta().getPersistentDataContainer().get(chanceTag, PersistentDataType.DOUBLE);
+                    }
+                    saved.add(new DataManager.FreeRewardItem(stripEditorLore(item), chance));
                 }
             }
             plugin.getDataManager().setFreeRewards(saved);
             event.getPlayer().sendMessage(TextUtil.color("&#55FF55▶ &fЛут бесплатного кейса сохранен! Всего предметов: &e" + saved.size()));
         }
+    }
+
+    private ItemStack createPane(Material mat) {
+        ItemStack pane = new ItemStack(mat);
+        ItemMeta meta = pane.getItemMeta();
+        if (meta != null) {
+            meta.displayName(TextUtil.color(" "));
+            pane.setItemMeta(meta);
+        }
+        return pane;
     }
 }
