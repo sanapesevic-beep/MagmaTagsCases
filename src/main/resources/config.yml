@@ -1,0 +1,176 @@
+settings:
+  shop-url: "https://magmaworld.su"
+  # Анимации выбираются случайно при каждом открытии из этого списка:
+  animations:
+    - "GUI_ROULETTE"
+    - "WORLD_CIRCLE"
+    - "WORLD_JUMP"
+
+messages:
+  no-keys: "&#FF4444▶ &fУ вас не хватает ключей для открытия! Купить можно тут: &#FFAA00%url%"
+  case-busy: "&#FF4444▶ &fЭтот кейс сейчас открывает другой игрок, подождите пару секунд!"
+  win-broadcast: "&#FFAA00▶ &fИгрок &#55FF55%player% &fоткрыл %case% &fи выиграл: %prize%"
+  title-equipped: "&#55FF55▶ &fВы установили титул: %title%"
+  title-removed: "&#FFAA00▶ &fВы сняли текущий титул."
+
+# Настройка сроков для донат-кейса (веса одинаковые = по 20% на каждый)
+donate-durations:
+  - id: "15d"
+    name: "на 15 дней"
+    weight: 20
+    command: "lp user %player% parent addtemp %group% 15d"
+  - id: "30d"
+    name: "на 30 дней"
+    weight: 20
+    command: "lp user %player% parent addtemp %group% 30d"
+  - id: "45d"
+    name: "на 45 дней"
+    weight: 20
+    command: "lp user %player% parent addtemp %group% 45d"
+  - id: "60d"
+    name: "на 60 дней"
+    weight: 20
+    command: "lp user %player% parent addtemp %group% 60d"
+  - id: "perm"
+    name: "навсегда"
+    weight: 20
+    command: "lp user %player% parent add %group%"
+
+cases:
+  free:
+    title: "Бесплатный кейс"
+    key-material: "TRIAL_KEY"
+    key-name: "&#55FF55Ключ от Бесплатного кейса"
+    lore:
+      - "&8• &fКоличество ключей - &#55FF55%keys%"
+      - ""
+      - "&#55FF55┃ &fВ данном кейсе можно получить"
+      - "&#55FF55┃ &fполезные ресурсы для старта"
+      - ""
+      - "&#55FF55┃ &fПолучить бесплатно: &#55FF55/free"
+
+  donate:
+    title: "Кейс с донатом"
+    key-material: "OMINOUS_TRIAL_KEY"
+    key-name: "&#FF8800Ключ от Кейса с донатом"
+    lore:
+      - "&8• &fКоличество ключей - &#FF8800%keys%"
+      - ""
+      - "&#FF8800┃ &fВ данном кейсе есть шанс"
+      - "&#FF8800┃ &fна выпадение различных привилегий"
+      - "&#FF8800┃ &fОт &#AAAAAA Spark &fдо &#FF3300Magma"
+      - ""
+      - "&#FF8800┃ &fПривилегии могут выпасть"
+      - "&#FF8800┃ &fна 15, 30, 45, 60 дней и навсегда"
+      - ""
+      - "&#FF8800┃ &fКупить можно тут:"
+      - "&#FF8800┃ &f%url%"
+    rewards:
+      spark:
+        group: "spark"
+        display: "&#A0A0A0Spark"
+        material: "COAL"
+        chance: 30.0
+      ember:
+        group: "ember"
+        display: "&#FFAA55Ember"
+        material: "COPPER_INGOT"
+        chance: 24.0
+      pyro:
+        group: "pyro"
+        display: "&#FF6600Pyro"
+        material: "BLAZE_POWDER"
+        chance: 18.0
+      aether:
+        group: "aether"
+        display: "&#55FFFFAether"
+        material: "DIAMOND"
+        chance: 12.0
+      void:
+        group: "void"
+        display: "&#AA55FFVoid"
+        material: "ENDER_PEARL"
+        chance: 7.0
+      chrono:
+        group: "chrono"
+        display: "&#FFFF55Chrono"
+        material: "CLOCK"
+        chance: 4.5
+      inferno:
+        group: "inferno"
+        display: "&#FF3333Inferno"
+        material: "MAGMA_CREAM"
+        chance: 3.0
+      magma:
+        group: "magma"
+        display: "&#FF1100Magma"
+        material: "NETHER_STAR"
+        chance: 1.5
+
+  magmustik:
+    title: "Кейс с магмустиками"
+    key-material: "OMINOUS_TRIAL_KEY"
+    key-name: "&#55AAFFКлюч от Кейса с магмустиками"
+    command: "p give %player% %amount%"
+    lore:
+      - "&8• &fКоличество ключей - &#55AAFF%keys%"
+      - ""
+      - "&#55AAFF┃ &fВ данном кейсе есть шанс"
+      - "&#55AAFF┃ &fна выпадение магмустиков"
+      - "&#55AAFF┃ &fОт &#55AAFF20 &fдо &#55AAFF1000"
+      - ""
+      - "&#55AAFF┃ &fКупить можно тут:"
+      - "&#55AAFF┃ &f%url%"
+    # Чистые числа без приписок и скобок
+    rewards:
+      - amount: 20
+        display: "&#88CCFF20"
+        chance: 25.0
+      - amount: 50
+        display: "&#88CCFF50"
+        chance: 20.0
+      - amount: 90
+        display: "&#77BBFF90"
+        chance: 15.0
+      - amount: 150
+        display: "&#77BBFF150"
+        chance: 12.0
+      - amount: 200
+        display: "&#66AAFF200"
+        chance: 9.0
+      - amount: 350
+        display: "&#66AAFF350"
+        chance: 7.0
+      - amount: 500
+        display: "&#5599FF500"
+        chance: 5.0
+      - amount: 650
+        display: "&#5599FF650"
+        chance: 3.0
+      - amount: 750
+        display: "&#4488FF750"
+        chance: 1.8
+      - amount: 800
+        display: "&#4488FF800"
+        chance: 1.0
+      - amount: 900
+        display: "&#3377FF900"
+        chance: 0.7
+      - amount: 1000
+        display: "&#2266FF1000"
+        chance: 0.5
+
+  titles:
+    title: "Кейс с титулами"
+    key-material: "TRIAL_KEY"
+    key-name: "&#FFCC00Ключ от Кейса с титулами"
+    lore:
+      - "&8• &fКоличество ключей - &#FFCC00%keys%"
+      - ""
+      - "&#FFCC00┃ &fВ данном кейсе есть шанс"
+      - "&#FFCC00┃ &fна выпадение уникальных титулов"
+      - ""
+      - "&#FFCC00┃ &fВыбрать титул: &#FFCC00/titles"
+      - "&#FFCC00┃ &fКупить можно тут:"
+      - "&#FFCC00┃ &f%url%"
+      
