@@ -81,8 +81,7 @@ public class DataManager {
                 titles.put(id.toLowerCase(), new TitleData(id.toLowerCase(), display, chance));
             }
         }
-
-        unlockedTitles.clear();
+               unlockedTitles.clear();
         activeTitles.clear();
         virtualKeys.clear();
         ConfigurationSection playersSec = dataConfig.getConfigurationSection("players");
@@ -107,7 +106,8 @@ public class DataManager {
             }
         }
     }
-        public void save() {
+
+    public void save() {
         dataConfig.set("blocks", null);
         for (Map.Entry<String, Location> entry : caseBlocks.entrySet()) {
             Location loc = entry.getValue();
@@ -162,7 +162,7 @@ public class DataManager {
         }
     }
 
-    public void setCaseBlock(String type, Location loc) {
+                    public void setCaseBlock(String type, Location loc) {
         caseBlocks.put(type.toLowerCase(), loc.getBlock().getLocation());
         save();
     }
@@ -261,7 +261,7 @@ public class DataManager {
         return activeTitles.get(uuid);
     }
 
-        public void setActiveTitle(UUID uuid, String titleId) {
+    public void setActiveTitle(UUID uuid, String titleId) {
         if (titleId == null) {
             activeTitles.remove(uuid);
             String playerName = Bukkit.getOfflinePlayer(uuid).getName();
@@ -274,10 +274,12 @@ public class DataManager {
             TitleData data = titles.get(cleanId);
             if (data != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
                 String playerName = Bukkit.getOfflinePlayer(uuid).getName();
+                String lpSuffix = TextUtil.toLegacy(" " + data.display()).replace('§', '&');
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                        "lp user " + playerName + " meta setsuffix 100 \" " + data.display() + "\"");
+                        "lp user " + playerName + " meta setsuffix 100 \"" + lpSuffix + "\"");
             }
         }
-                save();
+        save();
     }
-}
+    }
+                                       
