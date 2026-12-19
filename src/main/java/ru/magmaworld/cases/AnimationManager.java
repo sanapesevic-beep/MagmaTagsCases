@@ -1,14 +1,16 @@
 package ru.magmaworld.cases;
 
 import org.bukkit.*;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
+import org.bukkit.block.Block;
+import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class AnimationManager {
@@ -18,21 +20,96 @@ public class AnimationManager {
     private final Set<UUID> activeEntities = new HashSet<>();
     private final Set<UUID> rollingPlayers = new HashSet<>();
 
+    // Встроенные голограммы по нормализованной координате блока кейса
+    private final Map<Location, TextDisplay> caseHolograms = new ConcurrentHashMap<>();
+    private final Map<Location, String> hiddenHologramTypes = new ConcurrentHashMap<>();
+
     public AnimationManager(MagmaCases plugin) {
         this.plugin = plugin;
     }
 
     public boolean isBlockBusy(Location loc) {
-        return loc != null && busyBlocks.contains(loc.getBlock().getLocation());
+        return loc != null && busyBlocks.contains(normalizeBlockLoc(loc));
     }
 
     public boolean isPlayerRolling(UUID uuid) {
         return rollingPlayers.contains(uuid);
     }
 
+    private Location normalizeBlockLoc(Location loc) {
+        Block b = loc.getBlock();
+        return new Location(b.getWorld(), b.getX(), b.getY(), b.getZ());
+    }
+
+    public void spawnOrUpdateCaseHologram(String type, Location blockLoc) {
+        if (blockLoc == null || blockLoc.getWorld() == null) return;
+        Location key = normalizeBlockLoc(blockLoc);
+        String cleanType = type.toLowerCase(Locale.ROOT);
+
+        removeCaseHologram(key);
+
+        List<String> lines = plugin.getConfig().getStringList("cases." + cleanType + ".hologram");
+        if (lines.isEmpty()) {
+            lines = List.of("&6КЕЙС " + cleanType.toUpperCase(Locale.ROOT), "&7Нажми, чтобы открыть");
+        }
+
+        double yOffset = plugin.getConfig().getDouble("cases." + cleanType + ".hologram-y", 1.45);
+        Location holoLoc = key.clone().add(0.5, yOffset, 0.5);
+
+        TextDisplay display = (TextDisplay) key.getWorld().spawnEntity(holoLoc, EntityType.TEXT_DISPLAY);
+        display.setBillboard(Display.Billboard.CENTER);
+        display.setSeeThrough(false);
+        display.setShadowed(true);
+        display.setAlignment(TextDisplay.TextAlignment.CENTER);
+        display.setBackgroundColor(Color.fromARGB(110, 15, 15, 20));
+        display.setTransformation(new Transformation(
+                new Vector3f(0f, 0f, 0f),
+                new AxisAngle4f(),
+                new Vector3f(1.05f, 1.05f, 1.05f),
+                new AxisAngle4f()
+        ));
+        display.text(TextUtil.colorMultiline(lines));
+
+        caseHolograms.put(key, display);
+        activeEntities.add(display.getUniqueId());
+    }
+
+    public void removeCaseHologram(Location blockLoc) {
+        if (blockLoc == null) return;
+        Location key = normalizeBlockLoc(blockLoc);
+        TextDisplay existing = caseHolograms.remove(key);
+        if (existing != null && !existing.isDead()) {
+            activeEntities.remove(existing.getUniqueId());
+            existing.remove();
+        }
+    }
+
+    public void clearCaseHolograms() {
+        for (Location loc : new ArrayList<>(caseHolograms.keySet())) {
+            removeCaseHologram(loc);
+        }
+        hiddenHologramTypes.clear();
+    }
+
+    private void hideCaseHologramForAnimation(String type, Location blockLoc) {
+        if (blockLoc == null) return;
+        Location key = normalizeBlockLoc(blockLoc);
+        hiddenHologramTypes.put(key, type.toLowerCase(Locale.ROOT));
+        removeCaseHologram(key);
+    }
+
+    private void restoreCaseHologramAfterAnimation(Location blockLoc) {
+        if (blockLoc == null) return;
+        Location key = normalizeBlockLoc(blockLoc);
+        String type = hiddenHologramTypes.remove(key);
+        if (type == null) return;
+        spawnOrUpdateCaseHologram(type, key);
+    }
+
     public void startRandomAnimation(Player player, String type, Location blockLoc,
                                      List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         if (blockLoc == null) return;
+        Location key = normalizeBlockLoc(blockLoc);
 
         List<String> modes = plugin.getConfig().getStringList("settings.animations");
         if (modes.isEmpty()) {
@@ -41,22 +118,25 @@ public class AnimationManager {
         String chosen = modes.get(ThreadLocalRandom.current().nextInt(modes.size()));
 
         rollingPlayers.add(player.getUniqueId());
-        busyBlocks.add(blockLoc.getBlock().getLocation());
-        setDecentHologramVisible(type, false);
+        busyBlocks.add(key);
+        hideCaseHologramForAnimation(type, key);
 
-        switch (chosen.toUpperCase()) {
-            case "WORLD_JUMP" -> playWorldJump(player, type, blockLoc, pool, winner);
-            case "WORLD_SPIRAL" -> playWorldSpiral(player, type, blockLoc, pool, winner);
-            case "WORLD_WHEEL" -> playWorldWheel(player, type, blockLoc, pool, winner);
-            default -> playWorldCircle(player, type, blockLoc, pool, winner);
+        switch (chosen.toUpperCase(Locale.ROOT)) {
+            case "WORLD_JUMP" -> playWorldJump(player, type, key, pool, winner);
+            case "WORLD_SPIRAL" -> playWorldSpiral(player, type, key, pool, winner);
+            case "WORLD_WHEEL" -> playWorldWheel(player, type, key, pool, winner);
+            default -> playWorldCircle(player, type, key, pool, winner);
         }
     }
 
     private void playWorldCircle(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5);
+        Location center = blockLoc.clone().add(0.5, 1.15, 0.5);
         World world = center.getWorld();
-        if (world == null) return;
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
 
         int count = Math.min(8, Math.max(4, pool.size()));
         List<ArmorStand> stands = new ArrayList<>();
@@ -101,9 +181,12 @@ public class AnimationManager {
 
     private void playWorldWheel(Player player, String type, Location blockLoc,
                                 List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.8, 0.5);
+        Location center = blockLoc.clone().add(0.5, 1.8, 0.5);
         World world = center.getWorld();
-        if (world == null) return;
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
 
         int count = Math.min(6, Math.max(4, pool.size()));
         List<ArmorStand> stands = new ArrayList<>();
@@ -147,7 +230,7 @@ public class AnimationManager {
                 if (step >= 85) {
                     cancel();
                     for (int i = 1; i < stands.size(); i++) removeStand(stands.get(i));
-                    elevateWinner(player, type, blockLoc, blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5), stands.get(0), winner);
+                    elevateWinner(player, type, blockLoc, blockLoc.clone().add(0.5, 1.15, 0.5), stands.get(0), winner);
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
@@ -155,9 +238,12 @@ public class AnimationManager {
 
     private void playWorldSpiral(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location base = blockLoc.getBlock().getLocation().add(0.5, 0.8, 0.5);
+        Location base = blockLoc.clone().add(0.5, 0.8, 0.5);
         World world = base.getWorld();
-        if (world == null) return;
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
 
         ArmorStand stand = spawnHologramStand(base, pool.get(0).display(), pool.get(0).icon(), true);
 
@@ -192,12 +278,16 @@ public class AnimationManager {
                 }
             }
         }.runTaskTimer(plugin, 0L, 1L);
-                                  }
-       private void playWorldJump(Player player, String type, Location blockLoc,
+    }
+
+    private void playWorldJump(Player player, String type, Location blockLoc,
                                List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
-        Location center = blockLoc.getBlock().getLocation().add(0.5, 1.15, 0.5);
+        Location center = blockLoc.clone().add(0.5, 1.15, 0.5);
         World world = center.getWorld();
-        if (world == null) return;
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
 
         ArmorStand stand = spawnHologramStand(center, pool.get(0).display(), pool.get(0).icon(), true);
 
@@ -250,24 +340,26 @@ public class AnimationManager {
             world.playSound(topLoc, Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.2f);
         }
 
-        winner.action().run();
-
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                removeStand(winStand);
-                rollingPlayers.remove(player.getUniqueId());
-                if (blockLoc != null) busyBlocks.remove(blockLoc.getBlock().getLocation());
-                setDecentHologramVisible(type, true);
-            }
-        }.runTaskLater(plugin, 45L);
+        try {
+            winner.action().run();
+        } finally {
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    removeStand(winStand);
+                    releaseAnimationLock(player, blockLoc);
+                }
+            }.runTaskLater(plugin, 45L);
+        }
     }
 
-    private void setDecentHologramVisible(String type, boolean visible) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("DecentHolograms")) return;
-        String holoName = plugin.getConfig().getString("cases." + type.toLowerCase() + ".hologram-name", type.toLowerCase());
-        String cmd = visible ? "dh enable " + holoName : "dh disable " + holoName;
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+    private void releaseAnimationLock(Player player, Location blockLoc) {
+        rollingPlayers.remove(player.getUniqueId());
+        if (blockLoc != null) {
+            Location key = normalizeBlockLoc(blockLoc);
+            busyBlocks.remove(key);
+            restoreCaseHologramAfterAnimation(key);
+        }
     }
 
     private ArmorStand spawnHologramStand(Location loc, String text, ItemStack helmet, boolean small) {
@@ -295,11 +387,10 @@ public class AnimationManager {
             Entity entity = Bukkit.getEntity(uuid);
             if (entity != null) entity.remove();
         }
-        for (String type : List.of("free", "donate", "magmustik", "titles")) {
-            setDecentHologramVisible(type, true);
-        }
+        caseHolograms.clear();
+        hiddenHologramTypes.clear();
         activeEntities.clear();
         busyBlocks.clear();
         rollingPlayers.clear();
     }
-            }
+}
