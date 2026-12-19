@@ -1,6 +1,7 @@
 package ru.magmaworld.cases;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 
@@ -32,6 +33,15 @@ public class TextUtil {
         }
         matcher.appendTail(buffer);
         return SERIALIZER.deserialize(buffer.toString()).decoration(TextDecoration.ITALIC, false);
+    }
+
+    public static Component colorMultiline(List<String> lines) {
+        if (lines == null || lines.isEmpty()) return Component.empty();
+        List<Component> parts = lines.stream()
+                .flatMap(line -> List.of(line.split("\\R", -1)).stream())
+                .map(TextUtil::color)
+                .toList();
+        return Component.join(JoinConfiguration.newlines(), parts);
     }
 
     public static List<Component> colorList(List<String> lines) {
