@@ -45,7 +45,10 @@ public class MagmaCases extends JavaPlugin {
             getCommand("titles").setTabCompleter(commandExecutor);
         }
 
-        getServer().getScheduler().runTaskLater(this, () -> dataManager.load(), 40L);
+        getServer().getScheduler().runTaskLater(this, () -> {
+            dataManager.load();
+            refreshCaseHolograms();
+        }, 40L);
         getLogger().info("MagmaCases успешно запущен!");
     }
 
@@ -57,6 +60,13 @@ public class MagmaCases extends JavaPlugin {
         if (dataManager != null) {
             dataManager.save();
         }
+    }
+
+    public void refreshCaseHolograms() {
+        if (animationManager == null || dataManager == null) return;
+        animationManager.clearCaseHolograms();
+        dataManager.getCaseBlocks().forEach((type, loc) ->
+                animationManager.spawnOrUpdateCaseHologram(type, loc));
     }
 
     public ItemStack createPhysicalKey(String type, int amount) {
