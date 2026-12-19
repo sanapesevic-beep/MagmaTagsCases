@@ -59,6 +59,15 @@ public class GuiListener implements Listener {
         if (caseType == null) return;
 
         event.setCancelled(true);
+
+        if (plugin.getAnimationManager().isBlockBusy(block.getLocation())) {
+            String busyMsg = plugin.getConfig().getString("messages.case-busy", "");
+            if (!busyMsg.isEmpty()) {
+                event.getPlayer().sendMessage(TextUtil.color(busyMsg));
+            }
+            return;
+        }
+
         openCaseMenu(event.getPlayer(), caseType, block.getLocation());
     }
 
@@ -87,7 +96,8 @@ public class GuiListener implements Listener {
         int[] graySlots = {2, 3, 4, 5, 6, 38, 39, 40, 41, 42};
         for (int s : colorSlots) inv.setItem(s, colorPane);
         for (int s : graySlots) inv.setItem(s, grayPane);
-                int keys = plugin.countPlayerKeys(player, cleanType);
+
+        int keys = plugin.countPlayerKeys(player, cleanType);
         String url = plugin.getConfig().getString("settings.shop-url", "https://magmaworld.su");
         String matName = plugin.getConfig().getString("cases." + cleanType + ".key-material", "TRIAL_KEY");
         Material mat = Material.matchMaterial(matName);
@@ -168,7 +178,8 @@ public class GuiListener implements Listener {
         }
         return clean;
     }
-        public void openTitlesMenu(Player player) {
+
+    public void openTitlesMenu(Player player) {
         Inventory inv = Bukkit.createInventory(new TitlesMenuHolder(), 54, TextUtil.color("&8Титулы"));
         ItemStack border = createPane(Material.ORANGE_STAINED_GLASS_PANE);
 
@@ -250,7 +261,7 @@ public class GuiListener implements Listener {
             return;
         }
 
-            if (holder instanceof CaseMenuHolder caseHolder) {
+        if (holder instanceof CaseMenuHolder caseHolder) {
             event.setCancelled(true);
             if (event.getRawSlot() != 22) return;
 
