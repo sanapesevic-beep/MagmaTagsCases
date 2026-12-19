@@ -245,8 +245,7 @@ public class AnimationManager {
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
-
-    private void playWorldSpiral(Player player, String type, Location blockLoc,
+        private void playWorldSpiral(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location base = blockLoc.clone().add(0.5, 0.65, 0.5);
         World world = base.getWorld();
@@ -297,7 +296,8 @@ public class AnimationManager {
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
-        private void playWorldJump(Player player, String type, Location blockLoc,
+
+    private void playWorldJump(Player player, String type, Location blockLoc,
                                List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location center = blockLoc.clone().add(0.5, 0.95, 0.5);
         World world = center.getWorld();
@@ -342,8 +342,7 @@ public class AnimationManager {
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
-
-    private void playWorldHelix(Player player, String type, Location blockLoc,
+        private void playWorldHelix(Player player, String type, Location blockLoc,
                                 List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location base = blockLoc.clone().add(0.5, 0.80, 0.5);
         World world = base.getWorld();
@@ -446,6 +445,15 @@ public class AnimationManager {
                     releaseAnimationLock(player, blockLoc);
                 }
             }.runTaskLater(plugin, 45L);
+        }
+    }
+
+    private void releaseAnimationLock(Player player, Location blockLoc) {
+        rollingPlayers.remove(player.getUniqueId());
+        if (blockLoc != null) {
+            Location key = normalizeBlockLoc(blockLoc);
+            busyBlocks.remove(key);
+            restoreCaseHologramAfterAnimation(key);
         }
     }
 
