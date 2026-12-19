@@ -126,6 +126,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
             case "reload" -> {
                 plugin.reloadConfig();
                 plugin.getDataManager().load();
+                plugin.refreshCaseHolograms();
                 sender.sendMessage(TextUtil.color("&#55FF55▶ &fКонфигурация и данные MagmaCases перезагружены!"));
             }
             default -> sendHelp(sender);
@@ -133,7 +134,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-                                       private boolean handleTitlesCommand(CommandSender sender, String[] args) {
+    private boolean handleTitlesCommand(CommandSender sender, String[] args) {
         switch (args[0].toLowerCase()) {
             case "add" -> {
                 if (args.length < 4) {
@@ -263,5 +264,3 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
         return List.of();
     }
 }
-
-                    
