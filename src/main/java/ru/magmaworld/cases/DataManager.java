@@ -52,7 +52,7 @@ public class DataManager {
                 String worldName = blocksSec.getString(type + ".world");
                 World world = worldName != null ? Bukkit.getWorld(worldName) : null;
                 if (world != null) {
-                    caseBlocks.put(type.toLowerCase(), new Location(world,
+                    caseBlocks.put(type.toLowerCase(Locale.ROOT), new Location(world,
                             blocksSec.getDouble(type + ".x"),
                             blocksSec.getDouble(type + ".y"),
                             blocksSec.getDouble(type + ".z")));
@@ -78,10 +78,11 @@ public class DataManager {
             for (String id : titlesSec.getKeys(false)) {
                 String display = titlesSec.getString(id + ".display", id);
                 double chance = titlesSec.getDouble(id + ".chance", 10.0);
-                titles.put(id.toLowerCase(), new TitleData(id.toLowerCase(), display, chance));
+                titles.put(id.toLowerCase(Locale.ROOT), new TitleData(id.toLowerCase(Locale.ROOT), display, chance));
             }
         }
-               unlockedTitles.clear();
+
+        unlockedTitles.clear();
         activeTitles.clear();
         virtualKeys.clear();
         ConfigurationSection playersSec = dataConfig.getConfigurationSection("players");
@@ -98,7 +99,7 @@ public class DataManager {
                     if (keysSec != null) {
                         Map<String, Integer> map = new HashMap<>();
                         for (String kType : keysSec.getKeys(false)) {
-                            map.put(kType.toLowerCase(), keysSec.getInt(kType));
+                            map.put(kType.toLowerCase(Locale.ROOT), keysSec.getInt(kType));
                         }
                         virtualKeys.put(uuid, map);
                     }
@@ -162,9 +163,18 @@ public class DataManager {
         }
     }
 
-                    public void setCaseBlock(String type, Location loc) {
-        caseBlocks.put(type.toLowerCase(), loc.getBlock().getLocation());
+    public Map<String, Location> getCaseBlocks() {
+        return Collections.unmodifiableMap(caseBlocks);
+    }
+
+    public void setCaseBlock(String type, Location loc) {
+        Location blockLoc = loc.getBlock().getLocation();
+        String cleanType = type.toLowerCase(Locale.ROOT);
+        caseBlocks.put(cleanType, blockLoc);
         save();
+        if (plugin.getAnimationManager() != null) {
+            plugin.getAnimationManager().spawnOrUpdateCaseHologram(cleanType, blockLoc);
+        }
     }
 
     public String getCaseTypeByLocation(Location loc) {
@@ -178,7 +188,7 @@ public class DataManager {
     }
 
     public Location getCaseLocation(String type) {
-        return caseBlocks.get(type.toLowerCase());
+        return caseBlocks.get(type.toLowerCase(Locale.ROOT));
     }
 
     public List<FreeRewardItem> getFreeRewards() {
@@ -192,18 +202,18 @@ public class DataManager {
     }
 
     public int getVirtualKeys(UUID uuid, String type) {
-        return virtualKeys.getOrDefault(uuid, Collections.emptyMap()).getOrDefault(type.toLowerCase(), 0);
+        return virtualKeys.getOrDefault(uuid, Collections.emptyMap()).getOrDefault(type.toLowerCase(Locale.ROOT), 0);
     }
 
     public void addVirtualKeys(UUID uuid, String type, int amount) {
-        String cleanType = type.toLowerCase();
+        String cleanType = type.toLowerCase(Locale.ROOT);
         Map<String, Integer> map = virtualKeys.computeIfAbsent(uuid, k -> new HashMap<>());
         map.put(cleanType, Math.max(0, map.getOrDefault(cleanType, 0) + amount));
         save();
     }
 
     public boolean consumeVirtualKey(UUID uuid, String type) {
-        String cleanType = type.toLowerCase();
+        String cleanType = type.toLowerCase(Locale.ROOT);
         int current = getVirtualKeys(uuid, cleanType);
         if (current <= 0) return false;
         virtualKeys.get(uuid).put(cleanType, current - 1);
@@ -216,12 +226,12 @@ public class DataManager {
     }
 
     public void addTitle(String id, String display, double chance) {
-        titles.put(id.toLowerCase(), new TitleData(id.toLowerCase(), display, chance));
+        titles.put(id.toLowerCase(Locale.ROOT), new TitleData(id.toLowerCase(Locale.ROOT), display, chance));
         save();
     }
 
     public boolean removeTitle(String id) {
-        String cleanId = id.toLowerCase();
+        String cleanId = id.toLowerCase(Locale.ROOT);
         boolean removed = titles.remove(cleanId) != null;
         if (removed) {
             for (UUID uuid : unlockedTitles.keySet()) {
@@ -238,16 +248,16 @@ public class DataManager {
     }
 
     public boolean hasTitle(UUID uuid, String titleId) {
-        return unlockedTitles.getOrDefault(uuid, Collections.emptySet()).contains(titleId.toLowerCase());
+        return unlockedTitles.getOrDefault(uuid, Collections.emptySet()).contains(titleId.toLowerCase(Locale.ROOT));
     }
 
     public void unlockTitle(UUID uuid, String titleId) {
-        unlockedTitles.computeIfAbsent(uuid, k -> new HashSet<>()).add(titleId.toLowerCase());
+        unlockedTitles.computeIfAbsent(uuid, k -> new HashSet<>()).add(titleId.toLowerCase(Locale.ROOT));
         save();
     }
 
     public boolean takeTitle(UUID uuid, String titleId) {
-        String cleanId = titleId.toLowerCase();
+        String cleanId = titleId.toLowerCase(Locale.ROOT);
         Set<String> set = unlockedTitles.get(uuid);
         boolean had = set != null && set.remove(cleanId);
         if (cleanId.equals(activeTitles.get(uuid))) {
@@ -269,7 +279,7 @@ public class DataManager {
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + playerName + " meta clearsuffix");
             }
         } else {
-            String cleanId = titleId.toLowerCase();
+            String cleanId = titleId.toLowerCase(Locale.ROOT);
             activeTitles.put(uuid, cleanId);
             TitleData data = titles.get(cleanId);
             if (data != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
@@ -281,5 +291,4 @@ public class DataManager {
         }
         save();
     }
-    }
-                                       
+}
