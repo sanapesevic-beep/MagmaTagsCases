@@ -93,7 +93,7 @@ public class DataManager {
                     unlockedTitles.put(uuid, new HashSet<>(playersSec.getStringList(uuidStr + ".unlocked")));
                     String active = playersSec.getString(uuidStr + ".active");
                     if (active != null && !active.isEmpty()) {
-                        activeTitles.put(uuid, active);
+                        activeTitles.put(uuid, active.toLowerCase(Locale.ROOT));
                     }
                     ConfigurationSection keysSec = playersSec.getConfigurationSection(uuidStr + ".keys");
                     if (keysSec != null) {
@@ -230,6 +230,16 @@ public class DataManager {
         save();
     }
 
+    public boolean setTitleChance(String id, double chance) {
+        String cleanId = id.toLowerCase(Locale.ROOT);
+        TitleData old = titles.get(cleanId);
+        if (old == null) return false;
+        double clamped = Math.max(0.0, Math.min(100.0, chance));
+        titles.put(cleanId, new TitleData(old.id(), old.display(), clamped));
+        save();
+        return true;
+    }
+
     public boolean removeTitle(String id) {
         String cleanId = id.toLowerCase(Locale.ROOT);
         boolean removed = titles.remove(cleanId) != null;
@@ -272,19 +282,22 @@ public class DataManager {
     }
 
     public void setActiveTitle(UUID uuid, String titleId) {
+        String playerName = Bukkit.getOfflinePlayer(uuid).getName();
+        boolean lpEnabled = Bukkit.getPluginManager().isPluginEnabled("LuckPerms");
+
         if (titleId == null) {
             activeTitles.remove(uuid);
-            String playerName = Bukkit.getOfflinePlayer(uuid).getName();
-            if (playerName != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
+            if (playerName != null && lpEnabled) {
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + playerName + " meta removesuffix 100");
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + playerName + " meta clearsuffix");
             }
         } else {
             String cleanId = titleId.toLowerCase(Locale.ROOT);
             activeTitles.put(uuid, cleanId);
             TitleData data = titles.get(cleanId);
-            if (data != null && Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
-                String playerName = Bukkit.getOfflinePlayer(uuid).getName();
+            if (data != null && playerName != null && lpEnabled) {
                 String lpSuffix = TextUtil.toLegacy(" " + data.display()).replace('§', '&');
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "lp user " + playerName + " meta removesuffix 100");
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
                         "lp user " + playerName + " meta setsuffix 100 \"" + lpSuffix + "\"");
             }
