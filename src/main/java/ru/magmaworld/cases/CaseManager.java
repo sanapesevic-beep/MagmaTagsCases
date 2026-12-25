@@ -183,19 +183,21 @@ public class CaseManager {
         return pool.get(pool.size() - 1);
     }
 
-    private Map<?, ?> pickRandomDuration(List> durations) {
+        private Map<?, ?> pickRandomDuration(List durations) {
         double total = 0;
-        for (Map<?, ?> d : durations) {
+        for (Object raw : durations) {
+            if (!(raw instanceof Map<?, ?> d)) continue;
             total += parseDoubleSafe(d.get("weight"), 1.0);
         }
         double r = ThreadLocalRandom.current().nextDouble(total);
         double cur = 0;
-        for (Map<?, ?> d : durations) {
+        for (Object raw : durations) {
+            if (!(raw instanceof Map<?, ?> d)) continue;
             cur += parseDoubleSafe(d.get("weight"), 1.0);
             if (r <= cur) return d;
         }
-        return durations.get(0);
-    }
+        return (Map<?, ?>) durations.get(0);
+        }
 
     public void broadcastWin(Player player, String type, String prizeDisplay) {
         String caseTitle = plugin.getConfig().getString("cases." + type + ".title", type);
