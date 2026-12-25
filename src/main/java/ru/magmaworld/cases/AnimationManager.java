@@ -111,9 +111,16 @@ public class AnimationManager {
         if (blockLoc == null) return;
         Location key = normalizeBlockLoc(blockLoc);
 
+        List<CaseManager.RewardEntry> safePool = (pool == null || pool.isEmpty())
+                ? List.of(winner)
+                : pool;
+
         List<String> modes = plugin.getConfig().getStringList("settings.animations");
         if (modes.isEmpty()) {
-            modes = List.of("WORLD_CIRCLE", "WORLD_JUMP", "WORLD_SPIRAL", "WORLD_WHEEL", "WORLD_HELIX", "WORLD_BURST");
+            modes = List.of(
+                    "WORLD_CIRCLE", "WORLD_JUMP", "WORLD_SPIRAL", "WORLD_WHEEL",
+                    "WORLD_HELIX", "WORLD_BURST", "WORLD_ORBIT_WAVE", "WORLD_VORTEX"
+            );
         }
         String chosen = modes.get(ThreadLocalRandom.current().nextInt(modes.size()));
 
@@ -122,12 +129,14 @@ public class AnimationManager {
         hideCaseHologramForAnimation(type, key);
 
         switch (chosen.toUpperCase(Locale.ROOT)) {
-            case "WORLD_JUMP" -> playWorldJump(player, type, key, pool, winner);
-            case "WORLD_SPIRAL" -> playWorldSpiral(player, type, key, pool, winner);
-            case "WORLD_WHEEL" -> playWorldWheel(player, type, key, pool, winner);
-            case "WORLD_HELIX" -> playWorldHelix(player, type, key, pool, winner);
-            case "WORLD_BURST" -> playWorldBurst(player, type, key, pool, winner);
-            default -> playWorldCircle(player, type, key, pool, winner);
+            case "WORLD_JUMP" -> playWorldJump(player, type, key, safePool, winner);
+            case "WORLD_SPIRAL" -> playWorldSpiral(player, type, key, safePool, winner);
+            case "WORLD_WHEEL" -> playWorldWheel(player, type, key, safePool, winner);
+            case "WORLD_HELIX" -> playWorldHelix(player, type, key, safePool, winner);
+            case "WORLD_BURST" -> playWorldBurst(player, type, key, safePool, winner);
+            case "WORLD_ORBIT_WAVE" -> playWorldOrbitWave(player, type, key, safePool, winner);
+            case "WORLD_VORTEX" -> playWorldVortex(player, type, key, safePool, winner);
+            default -> playWorldCircle(player, type, key, safePool, winner);
         }
     }
 
@@ -245,7 +254,8 @@ public class AnimationManager {
             }
         }.runTaskTimer(plugin, 0L, 1L);
     }
-        private void playWorldSpiral(Player player, String type, Location blockLoc,
+
+    private void playWorldSpiral(Player player, String type, Location blockLoc,
                                  List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
         Location base = blockLoc.clone().add(0.5, 0.65, 0.5);
         World world = base.getWorld();
@@ -412,6 +422,98 @@ public class AnimationManager {
                 }
 
                 if (step >= 56) {
+                    cancel();
+                    elevateWinner(player, type, blockLoc, center, stand, winner);
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void playWorldOrbitWave(Player player, String type, Location blockLoc,
+                                    List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
+        Location center = blockLoc.clone().add(0.5, 1.05, 0.5);
+        World world = center.getWorld();
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
+
+        int count = Math.min(6, Math.max(4, pool.size()));
+        List<ArmorStand> stands = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            CaseManager.RewardEntry entry = (i == 0) ? winner : pool.get(i % pool.size());
+            stands.add(spawnHologramStand(center, entry.display(), entry.icon(), true));
+        }
+
+        new BukkitRunnable() {
+            int step = 0;
+
+            @Override
+            public void run() {
+                step++;
+                double baseAngle = step * 0.19;
+                for (int i = 0; i < stands.size(); i++) {
+                    double a = baseAngle + (2 * Math.PI * i / stands.size());
+                    double radius = 1.25 + Math.sin(step * 0.15 + i) * 0.35;
+                    double y = Math.cos(step * 0.22 + i * 1.1) * 0.35;
+                    Location loc = new Location(world,
+                            center.getX() + Math.cos(a) * radius,
+                            center.getY() + y,
+                            center.getZ() + Math.sin(a) * radius);
+                    stands.get(i).teleport(loc);
+                }
+
+                if (step % 4 == 0) {
+                    world.spawnParticle(Particle.DRAGON_BREATH, center.clone().add(0, 0.2, 0), 5, 0.5, 0.2, 0.5, 0.01);
+                    world.playSound(center, Sound.BLOCK_NOTE_BLOCK_HARP, 0.8f, 1.0f + (step * 0.008f));
+                }
+
+                if (step >= 82) {
+                    cancel();
+                    for (int i = 1; i < stands.size(); i++) removeStand(stands.get(i));
+                    elevateWinner(player, type, blockLoc, center, stands.get(0), winner);
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void playWorldVortex(Player player, String type, Location blockLoc,
+                                 List<CaseManager.RewardEntry> pool, CaseManager.RewardEntry winner) {
+        Location center = blockLoc.clone().add(0.5, 1.10, 0.5);
+        World world = center.getWorld();
+        if (world == null) {
+            releaseAnimationLock(player, blockLoc);
+            return;
+        }
+
+        ArmorStand stand = spawnHologramStand(center, pool.get(0).display(), pool.get(0).icon(), true);
+
+        new BukkitRunnable() {
+            int step = 0;
+
+            @Override
+            public void run() {
+                step++;
+                double t = step / 74.0;
+                double radius = (1.0 - t) * 1.8;
+                double angle = step * 0.45;
+                double y = (1.0 - t) * 0.9;
+
+                Location loc = new Location(world,
+                        center.getX() + Math.cos(angle) * radius,
+                        center.getY() + y,
+                        center.getZ() + Math.sin(angle) * radius);
+                stand.teleport(loc);
+
+                if (step % 3 == 0) {
+                    CaseManager.RewardEntry cur = (step >= 68) ? winner : pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+                    stand.customName(TextUtil.color(cur.display()));
+                    if (stand.getEquipment() != null) stand.getEquipment().setHelmet(cur.icon());
+                    world.spawnParticle(Particle.REVERSE_PORTAL, loc, 6, 0.25, 0.25, 0.25, 0.03);
+                    world.playSound(center, Sound.ENTITY_ENDERMAN_TELEPORT, 0.35f, 1.4f);
+                }
+
+                if (step >= 74) {
                     cancel();
                     elevateWinner(player, type, blockLoc, center, stand, winner);
                 }
