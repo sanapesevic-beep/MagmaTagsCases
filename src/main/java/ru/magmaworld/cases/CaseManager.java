@@ -25,7 +25,7 @@ public class CaseManager {
 
     public List<RewardEntry> buildPool(Player player, String type) {
         List<RewardEntry> pool = new ArrayList<>();
-        String cleanType = type.toLowerCase();
+        String cleanType = type.toLowerCase(Locale.ROOT);
 
         switch (cleanType) {
             case "free" -> {
@@ -43,10 +43,10 @@ public class CaseManager {
             }
             case "donate" -> {
                 ConfigurationSection sec = plugin.getConfig().getConfigurationSection("cases.donate.rewards");
-                List<Map<?, ?>> durations = plugin.getConfig().getMapList("donate-durations");
+                List> durations = plugin.getConfig().getMapList("donate-durations");
                 if (sec != null && !durations.isEmpty()) {
                     for (String key : sec.getKeys(false)) {
-                        String group = sec.getString(key + ".group", key).toLowerCase();
+                        String group = sec.getString(key + ".group", key).toLowerCase(Locale.ROOT);
                         String display = sec.getString(key + ".display", key);
                         double chance = sec.getDouble(key + ".chance", 10.0);
                         Material mat = Material.matchMaterial(sec.getString(key + ".material", "NETHER_STAR"));
@@ -59,12 +59,13 @@ public class CaseManager {
                             int wonRank = groupHierarchy.indexOf(group);
 
                             if (currentRank != -1 && wonRank != -1 && wonRank <= currentRank) {
+                                int compAmount = plugin.getConfig().getInt("settings.donate-compensation", 100);
                                 String compCmd = plugin.getConfig().getString("settings.compensation-command", "p give %player% %amount%")
                                         .replace("%player%", player.getName())
-                                        .replace("%amount%", "100");
+                                        .replace("%amount%", String.valueOf(compAmount));
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), compCmd);
-                                player.sendMessage(TextUtil.color("&#FFAA00▶ &fУ вас уже есть эта привилегия или выше! Начислено &#55AAFF100 &fмагмустиков."));
-                                broadcastWin(player, "donate", display + " &7(компенсация 100)");
+                                player.sendMessage(TextUtil.color("&#C4B5FD▶ &fУ вас уже есть эта привилегия или выше! Начислено &#55FF55" + compAmount + " &fмагмустиков."));
+                                broadcastWin(player, "donate", display + " &7(компенсация " + compAmount + ")");
                             } else {
                                 Map<?, ?> chosenDur = pickRandomDuration(durations);
                                 String durName = String.valueOf(chosenDur.get("name"));
@@ -81,12 +82,12 @@ public class CaseManager {
                 }
             }
             case "magmustik" -> {
-                List<Map<?, ?>> list = plugin.getConfig().getMapList("cases.magmustik.rewards");
+                List> list = plugin.getConfig().getMapList("cases.magmustik.rewards");
                 String baseCmd = plugin.getConfig().getString("cases.magmustik.command", "p give %player% %amount%");
                 for (Map<?, ?> map : list) {
-                    int amount = Integer.parseInt(String.valueOf(map.get("amount")));
+                    int amount = parseIntSafe(map.get("amount"), 10);
                     String display = String.valueOf(map.get("display"));
-                    double chance = Double.parseDouble(String.valueOf(map.get("chance")));
+                    double chance = parseDoubleSafe(map.get("chance"), 10.0);
                     ItemStack icon = createIcon(Material.MAGMA_CREAM, display);
 
                     pool.add(new RewardEntry(display, icon, chance, () -> {
@@ -99,18 +100,46 @@ public class CaseManager {
             }
             case "titles" -> {
                 for (DataManager.TitleData title : plugin.getDataManager().getTitles().values()) {
-                    if (plugin.getDataManager().hasTitle(player.getUniqueId(), title.id())) {
-                        continue;
-                    }
                     ItemStack icon = createIcon(Material.NAME_TAG, title.display());
                     pool.add(new RewardEntry(title.display(), icon, title.chance(), () -> {
+                        boolean alreadyHad = plugin.getDataManager().hasTitle(player.getUniqueId(), title.id());
                         plugin.getDataManager().unlockTitle(player.getUniqueId(), title.id());
-                        broadcastWin(player, "titles", title.display());
+                        if (alreadyHad) {
+                            int compAmount = plugin.getConfig().getInt("settings.duplicate-title-compensation", 50);
+                            if (compAmount > 0) {
+                                String compCmd = plugin.getConfig().getString("settings.compensation-command", "p give %player% %amount%")
+                                        .replace("%player%", player.getName())
+                                        .replace("%amount%", String.valueOf(compAmount));
+                                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), compCmd);
+                                player.sendMessage(TextUtil.color("&#C4B5FD▶ &fПовторный титул " + title.display() + "&f! Начислена компенсация: &#55FF55" + compAmount + " &fмагмустиков."));
+                            }
+                            broadcastWin(player, "titles", title.display() + " &7(повтор)");
+                        } else {
+                            broadcastWin(player, "titles", title.display());
+                        }
                     }));
                 }
             }
         }
         return pool;
+    }
+
+    private int parseIntSafe(Object raw, int def) {
+        if (raw == null) return def;
+        try {
+            return Integer.parseInt(String.valueOf(raw).trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private double parseDoubleSafe(Object raw, double def) {
+        if (raw == null) return def;
+        try {
+            return Double.parseDouble(String.valueOf(raw).trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return def;
+        }
     }
 
     private int getPlayerRankIndex(Player player) {
@@ -134,15 +163,15 @@ public class CaseManager {
         return pool.get(pool.size() - 1);
     }
 
-    private Map<?, ?> pickRandomDuration(List<Map<?, ?>> durations) {
+    private Map<?, ?> pickRandomDuration(List> durations) {
         double total = 0;
         for (Map<?, ?> d : durations) {
-            total += Double.parseDouble(String.valueOf(d.get("weight")));
+            total += parseDoubleSafe(d.get("weight"), 1.0);
         }
         double r = ThreadLocalRandom.current().nextDouble(total);
         double cur = 0;
         for (Map<?, ?> d : durations) {
-            cur += Double.parseDouble(String.valueOf(d.get("weight")));
+            cur += parseDoubleSafe(d.get("weight"), 1.0);
             if (r <= cur) return d;
         }
         return durations.get(0);
@@ -168,5 +197,4 @@ public class CaseManager {
         }
         return item;
     }
-                            }
-                     
+}
