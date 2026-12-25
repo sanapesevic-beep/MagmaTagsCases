@@ -64,7 +64,7 @@ public class CaseManager {
                                         .replace("%player%", player.getName())
                                         .replace("%amount%", String.valueOf(compAmount));
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), compCmd);
-                                player.sendMessage(TextUtil.color("&#C4B5FD▶ &fУ вас уже есть эта привилегия или выше! Начислено &#55FF55" + compAmount + " &fмагмустиков."));
+                                player.sendMessage(TextUtil.color("&#FFAA00▶ &fУ вас уже есть эта привилегия или выше! Начислено &#55AAFF" + compAmount + " &fмагмустиков."));
                                 broadcastWin(player, "donate", display + " &7(компенсация " + compAmount + ")");
                             } else {
                                 Map<?, ?> chosenDur = pickRandomDuration(durations);
@@ -82,20 +82,37 @@ public class CaseManager {
                 }
             }
             case "magmustik" -> {
-                List> list = plugin.getConfig().getMapList("cases.magmustik.rewards");
                 String baseCmd = plugin.getConfig().getString("cases.magmustik.command", "p give %player% %amount%");
-                for (Map<?, ?> map : list) {
-                    int amount = parseIntSafe(map.get("amount"), 10);
-                    String display = String.valueOf(map.get("display"));
-                    double chance = parseDoubleSafe(map.get("chance"), 10.0);
-                    ItemStack icon = createIcon(Material.MAGMA_CREAM, display);
+                ConfigurationSection sec = plugin.getConfig().getConfigurationSection("cases.magmustik.rewards");
+                if (sec != null) {
+                    for (String key : sec.getKeys(false)) {
+                        int amount = sec.getInt(key + ".amount", 10);
+                        String display = sec.getString(key + ".display", String.valueOf(amount));
+                        double chance = sec.getDouble(key + ".chance", 10.0);
+                        ItemStack icon = createIcon(Material.MAGMA_CREAM, display);
 
-                    pool.add(new RewardEntry(display, icon, chance, () -> {
-                        String cmd = baseCmd.replace("%player%", player.getName())
-                                .replace("%amount%", String.valueOf(amount));
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
-                        broadcastWin(player, "magmustik", display);
-                    }));
+                        pool.add(new RewardEntry(display, icon, chance, () -> {
+                            String cmd = baseCmd.replace("%player%", player.getName())
+                                    .replace("%amount%", String.valueOf(amount));
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                            broadcastWin(player, "magmustik", display);
+                        }));
+                    }
+                } else {
+                    List> list = plugin.getConfig().getMapList("cases.magmustik.rewards");
+                    for (Map<?, ?> map : list) {
+                        int amount = parseIntSafe(map.get("amount"), 10);
+                        String display = String.valueOf(map.get("display"));
+                        double chance = parseDoubleSafe(map.get("chance"), 10.0);
+                        ItemStack icon = createIcon(Material.MAGMA_CREAM, display);
+
+                        pool.add(new RewardEntry(display, icon, chance, () -> {
+                            String cmd = baseCmd.replace("%player%", player.getName())
+                                    .replace("%amount%", String.valueOf(amount));
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                            broadcastWin(player, "magmustik", display);
+                        }));
+                    }
                 }
             }
             case "titles" -> {
@@ -111,7 +128,7 @@ public class CaseManager {
                                         .replace("%player%", player.getName())
                                         .replace("%amount%", String.valueOf(compAmount));
                                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), compCmd);
-                                player.sendMessage(TextUtil.color("&#C4B5FD▶ &fПовторный титул " + title.display() + "&f! Начислена компенсация: &#55FF55" + compAmount + " &fмагмустиков."));
+                                player.sendMessage(TextUtil.color("&#FFAA00▶ &fПовторный титул " + title.display() + "&f! Начислена компенсация: &#55AAFF" + compAmount + " &fмагмустиков."));
                             }
                             broadcastWin(player, "titles", title.display() + " &7(повтор)");
                         } else {
