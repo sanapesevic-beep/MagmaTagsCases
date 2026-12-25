@@ -41,8 +41,7 @@ donate-durations:
     name: "навсегда"
     weight: 20
     command: "lp user %player% parent add %group%"
-
-cases:
+    cases:
   free:
     title: "Бесплатный кейс"
     hologram-name: "freecases"
@@ -116,8 +115,7 @@ cases:
         display: "&#FF1100Magma"
         material: "NETHER_STAR"
         chance: 1.5
-
-  magmustik:
+          magmustik:
     title: "Кейс с магмустиками"
     hologram-name: "magmusti"
     panel-color: "LIGHT_BLUE_STAINED_GLASS_PANE"
