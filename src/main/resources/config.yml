@@ -5,7 +5,13 @@ settings:
     - "WORLD_JUMP"
     - "WORLD_SPIRAL"
     - "WORLD_WHEEL"
+    - "WORLD_HELIX"
+    - "WORLD_BURST"
+    - "WORLD_ORBIT_WAVE"
+    - "WORLD_VORTEX"
   compensation-command: "p give %player% %amount%"
+  donate-compensation: 100
+  duplicate-title-compensation: 50
 
 messages:
   no-keys: "&#FF4444▶ &fУ вас не хватает ключей! Купить можно тут: &#FFAA00%url%"
@@ -128,40 +134,52 @@ cases:
       - "&#55AAFF┃ &fКупить можно тут:"
       - "&#55AAFF┃ &f%url%"
     rewards:
-      - amount: 20
+      m_20:
+        amount: 20
         display: "&#88CCFF20"
         chance: 25.0
-      - amount: 50
+      m_50:
+        amount: 50
         display: "&#88CCFF50"
         chance: 20.0
-      - amount: 90
+      m_90:
+        amount: 90
         display: "&#77BBFF90"
         chance: 15.0
-      - amount: 150
+      m_150:
+        amount: 150
         display: "&#77BBFF150"
         chance: 12.0
-      - amount: 200
+      m_200:
+        amount: 200
         display: "&#66AAFF200"
         chance: 9.0
-      - amount: 350
+      m_350:
+        amount: 350
         display: "&#66AAFF350"
         chance: 7.0
-      - amount: 500
+      m_500:
+        amount: 500
         display: "&#5599FF500"
         chance: 5.0
-      - amount: 650
+      m_650:
+        amount: 650
         display: "&#5599FF650"
         chance: 3.0
-      - amount: 750
+      m_750:
+        amount: 750
         display: "&#4488FF750"
         chance: 1.8
-      - amount: 800
+      m_800:
+        amount: 800
         display: "&#4488FF800"
         chance: 1.0
-      - amount: 900
+      m_900:
+        amount: 900
         display: "&#3377FF900"
         chance: 0.7
-      - amount: 1000
+      m_1000:
+        amount: 1000
         display: "&#2266FF1000"
         chance: 0.5
 
