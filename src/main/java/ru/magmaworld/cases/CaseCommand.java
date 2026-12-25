@@ -13,12 +13,14 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 public class CaseCommand implements CommandExecutor, TabCompleter {
 
     private final MagmaCases plugin;
     private final GuiListener guiListener;
     private final List<String> caseTypes = List.of("free", "donate", "magmustik", "titles");
+    private final List<String> editableTypes = List.of("free", "donate", "magmustik");
 
     public CaseCommand(MagmaCases plugin, GuiListener guiListener) {
         this.plugin = plugin;
@@ -52,10 +54,10 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(Locale.ROOT)) {
             case "setblock" -> {
                 if (!(sender instanceof Player player)) return true;
-                if (args.length < 2 || !caseTypes.contains(args[1].toLowerCase())) {
+                if (args.length < 2 || !caseTypes.contains(args[1].toLowerCase(Locale.ROOT))) {
                     player.sendMessage(TextUtil.color("&#FF4444▶ &fУкажите тип: free, donate, magmustik, titles"));
                     return true;
                 }
@@ -64,12 +66,17 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                     player.sendMessage(TextUtil.color("&#FF4444▶ &fПосмотрите на блок (не дальше 6 блоков)!"));
                     return true;
                 }
-                plugin.getDataManager().setCaseBlock(args[1].toLowerCase(), target.getLocation());
-                player.sendMessage(TextUtil.color("&#55FF55▶ &fБлок успешно привязан к кейсу: &e" + args[1].toLowerCase()));
+                plugin.getDataManager().setCaseBlock(args[1].toLowerCase(Locale.ROOT), target.getLocation());
+                player.sendMessage(TextUtil.color("&#55FF55▶ &fБлок успешно привязан к кейсу: &e" + args[1].toLowerCase(Locale.ROOT)));
             }
             case "edit" -> {
                 if (!(sender instanceof Player player)) return true;
-                guiListener.openFreeEditor(player);
+                String sub = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "free";
+                switch (sub) {
+                    case "free" -> guiListener.openFreeEditor(player);
+                    case "donate", "magmustik" -> guiListener.openRewardChanceEditor(player, sub);
+                    default -> player.sendMessage(TextUtil.color("&#FF4444▶ &fИспользование: /case edit <free|donate|magmustik>"));
+                }
             }
             case "give" -> {
                 if (args.length < 4) {
@@ -81,7 +88,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fИгрок не в сети!"));
                     return true;
                 }
-                String type = args[2].toLowerCase();
+                String type = args[2].toLowerCase(Locale.ROOT);
                 if (!caseTypes.contains(type)) {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fНеверный тип кейса!"));
                     return true;
@@ -106,7 +113,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fИгрок не в сети!"));
                     return true;
                 }
-                String type = args[2].toLowerCase();
+                String type = args[2].toLowerCase(Locale.ROOT);
                 if (!caseTypes.contains(type)) {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fНеверный тип кейса!"));
                     return true;
@@ -135,16 +142,16 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
     }
 
     private boolean handleTitlesCommand(CommandSender sender, String[] args) {
-        switch (args[0].toLowerCase()) {
+        switch (args[0].toLowerCase(Locale.ROOT)) {
             case "add" -> {
                 if (args.length < 4) {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fИспользование: /titles add <id> <текст> <шанс>"));
                     return true;
                 }
-                String id = args[1].toLowerCase();
+                String id = args[1].toLowerCase(Locale.ROOT);
                 double chance;
                 try {
-                    chance = Double.parseDouble(args[args.length - 1]);
+                    chance = Double.parseDouble(args[args.length - 1].replace(',', '.'));
                 } catch (NumberFormatException e) {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fПоследний аргумент должен быть числом (шанс)!"));
                     return true;
@@ -152,6 +159,24 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                 String display = String.join(" ", Arrays.copyOfRange(args, 2, args.length - 1));
                 plugin.getDataManager().addTitle(id, display, chance);
                 sender.sendMessage(TextUtil.color("&#55FF55▶ &fТитул &e" + id + " &f(" + display + "&f) добавлен с шансом &e" + chance));
+            }
+            case "chance" -> {
+                if (args.length < 3) {
+                    sender.sendMessage(TextUtil.color("&#FF4444▶ &fИспользование: /titles chance <id> <шанс>"));
+                    return true;
+                }
+                double chance;
+                try {
+                    chance = Double.parseDouble(args[2].replace(',', '.'));
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(TextUtil.color("&#FF4444▶ &fШанс должен быть числом!"));
+                    return true;
+                }
+                if (plugin.getDataManager().setTitleChance(args[1], chance)) {
+                    sender.sendMessage(TextUtil.color("&#55FF55▶ &fШанс титула &e" + args[1].toLowerCase(Locale.ROOT) + " &fобновлён: &e" + chance + "%"));
+                } else {
+                    sender.sendMessage(TextUtil.color("&#FF4444▶ &fТитул с таким ID не найден."));
+                }
             }
             case "del" -> {
                 if (args.length < 2) {
@@ -184,7 +209,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fИгрок не в сети!"));
                     return true;
                 }
-                String id = args[2].toLowerCase();
+                String id = args[2].toLowerCase(Locale.ROOT);
                 if (!plugin.getDataManager().getTitles().containsKey(id)) {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fТитул не найден!"));
                     return true;
@@ -202,7 +227,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(TextUtil.color("&#FF4444▶ &fИгрок не в сети!"));
                     return true;
                 }
-                String id = args[2].toLowerCase();
+                String id = args[2].toLowerCase(Locale.ROOT);
                 if (plugin.getDataManager().takeTitle(target.getUniqueId(), id)) {
                     sender.sendMessage(TextUtil.color("&#55FF55▶ &fТитул &e" + id + " &fудален у игрока &e" + target.getName()));
                 } else {
@@ -213,6 +238,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(TextUtil.color("&#FF8800▶ &fКоманды титулов:"));
                 sender.sendMessage(TextUtil.color("&7/titles &8- &fоткрыть меню титулов"));
                 sender.sendMessage(TextUtil.color("&7/titles add <id> <текст> <шанс> &8- &fсоздать титул"));
+                sender.sendMessage(TextUtil.color("&7/titles chance <id> <шанс> &8- &fизменить шанс титула"));
                 sender.sendMessage(TextUtil.color("&7/titles del <id> &8- &fудалить титул с сервера"));
                 sender.sendMessage(TextUtil.color("&7/titles list &8- &fсписок титулов"));
                 sender.sendMessage(TextUtil.color("&7/titles give <игрок> <id> &8- &fвыдать титул игроку"));
@@ -225,7 +251,7 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
     private void sendHelp(CommandSender sender) {
         sender.sendMessage(TextUtil.color("&#FF8800▶ &fКоманды &eMagmaCases&f:"));
         sender.sendMessage(TextUtil.color("&7/case setblock <free|donate|magmustik|titles> &8- &fпривязать блок"));
-        sender.sendMessage(TextUtil.color("&7/case edit free &8- &fредактор вещей и шансов (1-100%)"));
+        sender.sendMessage(TextUtil.color("&7/case edit <free|donate|magmustik> &8- &fредактор вещей и шансов"));
         sender.sendMessage(TextUtil.color("&7/case give <игрок> <тип> <кол-во> &8- &fвыдать виртуальные ключи"));
         sender.sendMessage(TextUtil.color("&7/case givekey <игрок> <тип> <кол-во> &8- &fвыдать ключи-предметы"));
         sender.sendMessage(TextUtil.color("&7/case reload &8- &fперезагрузить плагин"));
@@ -236,9 +262,11 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
                                       @NotNull String alias, @NotNull String[] args) {
         if (!sender.hasPermission("magmacases.admin")) return List.of();
         if (command.getName().equalsIgnoreCase("titles")) {
-            if (args.length == 1) return List.of("add", "del", "list", "give", "take");
+            if (args.length == 1) return List.of("add", "chance", "del", "list", "give", "take");
             if (args.length == 2) {
-                if (args[0].equalsIgnoreCase("del")) return new ArrayList<>(plugin.getDataManager().getTitles().keySet());
+                if (args[0].equalsIgnoreCase("del") || args[0].equalsIgnoreCase("chance")) {
+                    return new ArrayList<>(plugin.getDataManager().getTitles().keySet());
+                }
                 if (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("take")) {
                     return Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
                 }
@@ -251,9 +279,9 @@ public class CaseCommand implements CommandExecutor, TabCompleter {
 
         if (args.length == 1) return List.of("setblock", "edit", "give", "givekey", "reload");
         if (args.length == 2) {
-            return switch (args[0].toLowerCase()) {
+            return switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "setblock" -> caseTypes;
-                case "edit" -> List.of("free");
+                case "edit" -> editableTypes;
                 case "give", "givekey" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
                 default -> List.of();
             };
